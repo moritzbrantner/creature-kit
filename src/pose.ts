@@ -81,8 +81,8 @@ export class Walker {
     return { tip: p, pitch, planted: false, share: u, fold: flex * gait.fold, heading: here.heading + (there.heading - here.heading) * ease(u), load: 0 };
   }
 
-  pose(track: Track, time: number, options: { ground?: Ground; mood?: Mood } = {}): Pose {
-    const { rig } = this, { ground = flat, mood = {} } = options, { index } = rig;
+  pose(track: Track, time: number, options: { ground?: Ground; mood?: Mood; /** Time for what does not follow the steps: breath, ears, the swing of the tail. */ clock?: number } = {}): Pose {
+    const { rig } = this, { ground = flat, mood = {}, clock = time } = options, { index } = rig;
     const place = track.body(time), v = track.speed(time), turn = track.turn(time), mix = mixAt(v, track.hip), gait = blend(mix), moving = ease(v / (0.25 * Math.sqrt(9.81 * this.hip)));
     const feet = Object.fromEntries(legs.map((leg) => [leg, this.foot(leg, track, time, ground)])) as Record<Leg, ReturnType<Walker["foot"]>>;
     const heading = place.heading, forward = new THREE.Vector3(Math.sin(heading), 0, Math.cos(heading)), left = new THREE.Vector3(Math.cos(heading), 0, -Math.sin(heading));
@@ -92,7 +92,7 @@ export class Walker {
     const ride = turn - 0.2 * (mix.canter + mix.gallop), bob = Object.entries(gaits).reduce((sum, [name, g]) => sum + mix[name as GaitName] * g.bounce * Math.cos(TAU * g.beats * (turn - g.beat)), 0) * this.hip * moving;
     const rock = gait.rock * RAD * Math.sin(TAU * (ride - 0.02)) * moving * (mix.canter + mix.gallop + 0.4 * mix.walk);
     const sway = Math.sin(TAU * (turn - 0.06)) * 0.012 * this.hip * mix.walk * moving, roll = Math.sin(TAU * (turn - 0.1)) * 1.6 * RAD * mix.walk * moving;
-    const breath = Math.sin(TAU * time * (mood.breath ?? 0.24)) * (1 - moving);
+    const breath = Math.sin(TAU * clock * (mood.breath ?? 0.24)) * (1 - moving);
     const crouch = (0.012 + 0.03 * moving * (1 - mix.walk) + 0.014 * mix.walk * moving) * this.hip;
     const turns = rig.bones.map(() => new THREE.Quaternion());
     const yaw = new THREE.Quaternion().setFromAxisAngle(Y, heading), body = yaw.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-slope * 0.85 - rock, 0, roll, "YXZ")));
@@ -172,7 +172,7 @@ export class Walker {
       put("foot", footQ);
     }
     waist.add(new THREE.Vector3(0, -down, 0).applyQuaternion(body.clone().invert()));
-    this.carry(turns, set, { mood, track, time, turn, moving, mix, slope, rock, arch, curve, waist, root, body, ground });
+    this.carry(turns, set, { mood, track, time: clock, turn, moving, mix, slope, rock, arch, curve, waist, root, body, ground });
     carryWings(rig, clamp(mood.wings ?? 0), mood.beat ?? 0, turns);
     turns[0].copy(body);
     return { turns, root, waist };
