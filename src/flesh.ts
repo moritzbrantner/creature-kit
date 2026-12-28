@@ -167,6 +167,18 @@ export type Surface = { position: Float32Array; normal: Float32Array; index: Uin
 /** Ranges in which the grid is finer than elsewhere: a face needs more points than a flank. */
 export type Finer = { axis: 0 | 1 | 2; from: number; to: number; cell: number };
 
+/** Numbers for a grid of which only the cells near the skin are ever touched: memory comes in pages of 64. */
+class Sparse<T extends Float32Array | Int32Array> {
+  private pages: Int32Array; private data: T; private used = 0;
+  constructor(count: number, private kind: new (n: number) => T, private empty: number) { this.pages = new Int32Array((count >> 6) + 1).fill(-1); this.data = new kind(1 << 20); this.data.fill(empty); }
+  get(i: number) { const p = this.pages[i >> 6]; return p < 0 ? this.empty : this.data[p + (i & 63)]; }
+  set(i: number, v: number) {
+    let p = this.pages[i >> 6];
+    if (p < 0) { p = this.pages[i >> 6] = this.used; this.used += 64; if (this.used > this.data.length) { const more = new this.kind(this.data.length * 2); more.fill(this.empty); more.set(this.data as never); this.data = more; } }
+    this.data[p + (i & 63)] = v;
+  }
+}
+
 /** The skin of a body as triangles, by surface nets on a grid whose lines may lie closer in some ranges. */
 export function skin(flesh: Body, cell: number, finer: Finer[] = []): Surface {
   const lines = [0, 1, 2].map((axis) => {
@@ -183,9 +195,9 @@ export function skin(flesh: Body, cell: number, finer: Finer[] = []): Surface {
     }
     return Float64Array.from(out);
   });
-  const [X, Y, Z] = lines, nx = X.length, ny = Y.length, nz = Z.length, layer = nx * ny, value = new Float32Array(layer * nz).fill(NaN);
+  const [X, Y, Z] = lines, nx = X.length, ny = Y.length, nz = Z.length, layer = nx * ny, value = new Sparse(layer * nz, Float32Array, NaN);
   const C = 6;
-  const vertex = new Int32Array(layer * nz).fill(-1), points: number[] = [], normals: number[] = [], index: number[] = [];
+  const vertex = new Sparse(layer * nz, Int32Array, -1), points: number[] = [], normals: number[] = [], index: number[] = [];
   const blocks: [number, number, number, (x: number, y: number, z: number) => number][] = [];
   for (let k = 0; k < nz - 1; k += C) for (let j = 0; j < ny - 1; j += C) for (let i = 0; i < nx - 1; i += C) {
     const x1 = Math.min(nx - 1, i + C), y1 = Math.min(ny - 1, j + C), z1 = Math.min(nz - 1, k + C);
@@ -196,7 +208,7 @@ export function skin(flesh: Body, cell: number, finer: Finer[] = []): Surface {
     blocks.push([i, j, k, f]);
     for (let z = k; z <= z1; z++) for (let y = j; y <= y1; y++) for (let x = i; x <= x1; x++) {
       const at = x + y * nx + z * layer;
-      if (value[at] !== value[at]) value[at] = f(X[x], Y[y], Z[z]);
+      if (Number.isNaN(value.get(at))) value.set(at, f(X[x], Y[y], Z[z]));
     }
   }
   const corner = [0, 1, nx, nx + 1, layer, layer + 1, layer + nx, layer + nx + 1];
@@ -206,11 +218,11 @@ export function skin(flesh: Body, cell: number, finer: Finer[] = []): Surface {
     for (let z = k; z < z1; z++) for (let y = j; y < y1; y++) for (let x = i; x < x1; x++) {
       const at = x + y * nx + z * layer;
       let inside = 0;
-      for (const c of corner) if (value[at + c] < 0) inside++;
+      for (const c of corner) if (value.get(at + c) < 0) inside++;
       if (!inside || inside === 8) continue;
       let sx = 0, sy = 0, sz = 0, n = 0;
       for (const [a, b] of edges) {
-        const p = value[at + corner[a]], q = value[at + corner[b]];
+        const p = value.get(at + corner[a]), q = value.get(at + corner[b]);
         if (p < 0 === q < 0) continue;
         const t = p / (p - q);
         sx += (a & 1) + ((b & 1) - (a & 1)) * t; sy += ((a >> 1) & 1) + (((b >> 1) & 1) - ((a >> 1) & 1)) * t; sz += (a >> 2) + ((b >> 2) - (a >> 2)) * t; n++;
@@ -222,7 +234,7 @@ export function skin(flesh: Body, cell: number, finer: Finer[] = []): Surface {
         const l = g[0] ** 2 + g[1] ** 2 + g[2] ** 2 || 1, d = Math.max(-0.7 * wx, Math.min(0.7 * wx, f(px, py, pz) / l));
         if (turn === 0) { px -= g[0] * d; py -= g[1] * d; pz -= g[2] * d; }
       }
-      vertex[at] = points.length / 3;
+      vertex.set(at, points.length / 3);
       points.push(px, py, pz);
       normals.push(...unit(g));
     }
@@ -234,10 +246,10 @@ export function skin(flesh: Body, cell: number, finer: Finer[] = []): Surface {
   for (const [i, j, k] of blocks) {
     const x1 = Math.min(nx - 1, i + C), y1 = Math.min(ny - 1, j + C), z1 = Math.min(nz - 1, k + C);
     for (let z = k; z < z1; z++) for (let y = j; y < y1; y++) for (let x = i; x < x1; x++) {
-      const at = x + y * nx + z * layer, here = value[at] < 0;
-      if (y && z && here !== value[at + 1] < 0) quad(vertex[at - nx - layer], vertex[at - layer], vertex[at], vertex[at - nx], !here);
-      if (x && z && here !== value[at + nx] < 0) quad(vertex[at - 1 - layer], vertex[at - 1], vertex[at], vertex[at - layer], !here);
-      if (x && y && here !== value[at + layer] < 0) quad(vertex[at - 1 - nx], vertex[at - nx], vertex[at], vertex[at - 1], !here);
+      const at = x + y * nx + z * layer, here = value.get(at) < 0;
+      if (y && z && here !== value.get(at + 1) < 0) quad(vertex.get(at - nx - layer), vertex.get(at - layer), vertex.get(at), vertex.get(at - nx), !here);
+      if (x && z && here !== value.get(at + nx) < 0) quad(vertex.get(at - 1 - layer), vertex.get(at - 1), vertex.get(at), vertex.get(at - layer), !here);
+      if (x && y && here !== value.get(at + layer) < 0) quad(vertex.get(at - 1 - nx), vertex.get(at - nx), vertex.get(at), vertex.get(at - 1), !here);
     }
   }
   return { position: Float32Array.from(points), normal: Float32Array.from(normals), index: Uint32Array.from(index) };

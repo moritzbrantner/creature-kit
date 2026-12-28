@@ -144,9 +144,9 @@ coats.push(
     // An eagle in front and a lion behind: feathers thin out into hair over the ribs.
     name: "griffin", species: "griffin", iris: "#d99a1e", mane: "#3a2415",
     wing: (row, u, _out, luck) => { const long = mix(ink("#8a6a45"), ink("#2a1a10"), step(0.05, 0.6, u)), c = row === 0 ? mix(long, ink("#4a3018"), step(0.1, 0, Math.abs(((u * 6 + luck) % 1) - 0.5)) * 0.3) : mix(ink("#5c3a1f"), ink("#b98a4c"), step(0.35, 1, u) * (0.35 + 0.2 * row)), k = 1.15 * (0.8 + 0.4 * luck); return [c[0] * k, c[1] * k, c[2] * k]; },
-    cover: (s) => (s.leg > 0.5 && s.fore ? { kind: "scales", size: 0.016, long: 1 } : s.front + edge(s, 0.25, 31) * 0.12 > 0.5 && s.horn < 0.5 ? { kind: "feathers", size: 0.021 + 0.03 * (1 - s.face), long: 2.1 } : undefined),
+    cover: (s) => (s.leg > 0.5 && s.fore ? { kind: "scales", size: 0.016, long: 1 } : s.front + edge(s, 0.25, 31) * 0.12 > 0.5 && s.horn < 0.5 ? { kind: "feathers", size: 0.017 + 0.021 * (1 - s.face), long: 1.9 } : undefined),
     paint(s, look) {
-      const front = step(0.4, 0.6, s.front + edge(s, 0.25, 31) * 0.12), crown = step(0.3, 0.75, s.neck + s.face), tint = 0.75 + 0.5 * s.tile;
+      const front = step(0.4, 0.6, s.front + edge(s, 0.25, 31) * 0.12), crown = step(0.3, 0.75, s.neck + s.face), tint = (0.86 + 0.28 * s.tile) * (0.82 + 0.4 * step(0.55, 1, s.strand));
       let bird = mix(mix(ink("#4a2d18"), ink("#6d4526"), s.tile), mix(ink("#a8763a"), ink("#d9b272"), s.tile), crown * (0.55 + 0.45 * s.back));
       bird = mix(bird, ink("#e6d3a8"), s.face * 0.35 * step(0.02, -0.08, s.u)); bird = [bird[0] * tint, bird[1] * tint, bird[2] * tint];
       let cat = mix(ink("#d0a76c"), ink("#a06f38"), step(0, 0.55, s.back)); cat = mix(cat, ink("#4a2f1b"), s.tail * 0.5 + s.spine * 0.3);
@@ -205,4 +205,18 @@ export function tiles(p: Vec, way: Vec, n: Vec, size: number, long: number, seed
   }
   const edge = clamp((next - best) * 3.2);
   return { height: clamp(0.45 + height * 0.42) * step(0, 0.35, edge), luck, edge, shaft: Math.exp(-((shaft / 0.07) ** 2)) };
+}
+/** Small feathers in layers: of all feathers that reach a place, the one that starts furthest back lies on top and shows its tip. */
+export function vanes(p: Vec, way: Vec, n: Vec, size: number, long: number, seed = 0): { height: number; luck: number; edge: number; shaft: number } {
+  const side: Vec = [n[1] * way[2] - n[2] * way[1], n[2] * way[0] - n[0] * way[2], n[0] * way[1] - n[1] * way[0]], q: Vec = [p[0] / size - way[0] * long * 0.5, p[1] / size - way[1] * long * 0.5, p[2] / size - way[2] * long * 0.5], i = Math.floor(q[0]), j = Math.floor(q[1]), k = Math.floor(q[2]);
+  let best = 0, luck = 0, edge = 0, shaft = 0;
+  for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) for (let c = -2; c <= 2; c++) {
+    const [x, y, z] = [i + a, j + b, k + c], h = hash(x, y, z, seed), dx = p[0] / size - (x + 0.5 + (h - 0.5) * 0.8), dy = p[1] / size - (y + 0.5 + (((h * 7.13) % 1) - 0.5) * 0.8), dz = p[2] / size - (z + 0.5 + (((h * 13.7) % 1) - 0.5) * 0.8);
+    const along = (dx * way[0] + dy * way[1] + dz * way[2]) / long;
+    if (along <= best || along >= 1 || Math.abs(dx * n[0] + dy * n[1] + dz * n[2]) > 0.75) continue;
+    const across = dx * side[0] + dy * side[1] + dz * side[2], half = 0.8 * Math.sqrt(1 - Math.max(0, (along - 0.45) / 0.55) ** 2.2) * (0.6 + 0.4 * step(0, 0.4, along)), rim = half - Math.abs(across);
+    if (rim <= 0) continue;
+    best = along; luck = (h * 29.3) % 1; edge = clamp(rim * 4); shaft = Math.exp(-((across / 0.06) ** 2));
+  }
+  return { height: clamp((best - 0.3) / 0.7) * (0.75 + 0.25 * step(0, 0.5, edge)), luck, edge, shaft };
 }

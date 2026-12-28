@@ -11,16 +11,17 @@ export type BirdPlan = {
   name: string; /** Height of the hips when it stands, and length of the body. */ hip: number; body: number; /** Depth of the breast against the length. */ deep: number;
   /** Points of the neck from the breast to the head, in body lengths, and the size of the head. */ neck: [number, number][]; throat: number; head: number; beak: number; /** How far the beak bends down. */ hook: number;
   span: number; tail: number; /** Degrees the body is raised when it stands. */ upright: number;
+  iris: string;
   paint(at: Vec, part: "body" | "head" | "beak" | "leg" | "wing" | "tail", along: number): Colour;
 };
 const mix = (a: Colour, b: Colour, t: number): Colour => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 export const rook: BirdPlan = {
-  name: "rook", hip: 0.13, body: 0.23, deep: 0.46, neck: [[0.42, 0.06], [0.6, 0.2], [0.72, 0.3]], throat: 0.17, head: 0.25, beak: 0.28, hook: 0.12, span: 0.44, tail: 0.17, upright: 32,
+  name: "rook", iris: "#2b1d14", hip: 0.13, body: 0.23, deep: 0.46, neck: [[0.42, 0.06], [0.6, 0.2], [0.72, 0.3]], throat: 0.17, head: 0.25, beak: 0.28, hook: 0.12, span: 0.44, tail: 0.17, upright: 32,
   paint: (_p, part, along) => (part === "beak" ? mix(ink("#8c857c"), ink("#2a2624"), step(0.1, 0.8, along)) : part === "leg" ? ink("#1b1918") : mix(ink("#15151b"), ink("#2b2c40"), part === "wing" ? 0.25 + 0.35 * along : 0.3)),
 };
 /** A small white heron. Its neck is an S that is laid back in flight. */
 export const egret: BirdPlan = {
-  name: "egret", hip: 0.31, body: 0.27, deep: 0.36, neck: [[0.42, 0.06], [0.68, 0.2], [0.62, 0.5], [0.5, 0.74], [0.6, 0.98], [0.74, 1.06]], throat: 0.095, head: 0.17, beak: 0.4, hook: 0.03, span: 0.52, tail: 0.1, upright: 26,
+  name: "egret", iris: "#d8b13a", hip: 0.31, body: 0.27, deep: 0.36, neck: [[0.42, 0.06], [0.68, 0.2], [0.62, 0.5], [0.5, 0.74], [0.6, 0.98], [0.74, 1.06]], throat: 0.08, head: 0.17, beak: 0.4, hook: 0.03, span: 0.52, tail: 0.1, upright: 26,
   paint: (_p, part, along) => (part === "beak" ? mix(ink("#2a2723"), ink("#151311"), along) : part === "leg" ? ink("#1d1c1a") : part === "wing" ? ink("#e4e1d8") : ink("#eceae2")),
 };
 export const birds = { rook, egret };
@@ -40,7 +41,7 @@ export function birdRig(b: BirdPlan): Rig {
   return { bones, index, plan: { wings } as Rig["plan"] };
 }
 const birdWing = (b: BirdPlan): Wing => { const w = wing("feather", [0.13 * b.body, b.hip + 0.2 * b.body, 0.22 * b.body], b.span, b.span * 0.028); return w; };
-export function birdFlesh(b: BirdPlan): { shapes: Shape[]; part(p: Vec): "body" | "head" | "beak" | "leg" } {
+export function birdFlesh(b: BirdPlan): { shapes: Shape[]; part(p: Vec): "body" | "head" | "beak" | "leg"; eye: { at: Vec; size: number; colour: Colour } } {
   const L = b.body, y = b.hip + 0.06 * L, r = (at: Vec, side: number, up = side, down = side): Station => ({ at, side, up, down }), D = b.deep * L * 0.5, w = birdWing(b), top = b.neck.at(-1)!, h: Vec = [0, y + top[1] * L, top[0] * L], H = b.head * L;
   const shapes: Shape[] = [
     { kind: "tube", mark: "trunk", k: 0.03 * L, cap: [1.2, 0.9], stations: [r([0, y + 0.06 * L, -0.56 * L], 0.22 * D, 0.15 * D), r([0, y + 0.03 * L, -0.36 * L], 0.58 * D, 0.5 * D), r([0, y, -0.08 * L], 0.88 * D, 0.78 * D, 0.95 * D), r([0, y - 0.01 * L, 0.2 * L], 0.9 * D, 0.82 * D, D), r([0, y + 0.03 * L, 0.4 * L], 0.6 * D, 0.6 * D, 0.66 * D)], bone: "chest" },
@@ -53,7 +54,7 @@ export function birdFlesh(b: BirdPlan): { shapes: Shape[]; part(p: Vec): "body" 
     ...([[-0.75, 0.7], [0, 1], [0.75, 0.7], [0.15, -0.75]] as const).map(([x, z]): Shape => ({ kind: "tube", mark: "leg", bone: "foot", k: 0.008 * L, cap: 1, stations: [0, 0.6, 1].map((t) => r([(0.13 + x * 0.16 * t) * L, 0.012 - 0.004 * t, z * 0.24 * L * t], 0.02 * L * (1 - 0.6 * t))) })),
     { kind: "tube", mark: "trunk", bone: ["wing1", "wing1+wing2", "wing2+wing3", "wing3"], k: 0.03 * L, cap: 0.9, stations: w.arm.map((p, i) => r(p, w.thick[i])) },
   ];
-  return { shapes, part: ([x, py, z]) => (z > h[2] + 0.6 * H && Math.abs(py - h[1]) < H ? "beak" : py < b.hip * 0.72 && Math.abs(x) < 0.4 * L ? "leg" : z > h[2] - 0.2 * H && py > h[1] - 0.4 * H ? "head" : "body") };
+  return { shapes, eye: { at: [0.33 * H, h[1] + 0.2 * H, h[2] + 0.36 * H], size: 0.075 * H, colour: ink(b.iris) }, part: ([x, py, z]) => (z > h[2] + 0.6 * H && Math.abs(py - h[1]) < H ? "beak" : py < b.hip * 0.72 && Math.abs(x) < 0.4 * L ? "leg" : z > h[2] - 0.2 * H && py > h[1] - 0.4 * H ? "head" : "body") };
 }
 /** Wing and tail feathers. */
 export function birdFeathers(b: BirdPlan, rig: Rig, detail = 1): WingPart {

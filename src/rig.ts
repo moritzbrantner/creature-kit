@@ -62,11 +62,11 @@ export function weigh(rig: Rig, flesh: Body, surface: Surface, smooth = 6) {
   const resolve = (name: string, x: number, z: number) => {
     if (name === "ear") return at[`ear${x >= 0 ? "L" : "R"}`];
     if (/^(wing|ray)/.test(name)) return at[`${name}${x >= 0 ? "L" : "R"}`];
-    if (!own.has(name)) return at[name] ?? at[`tail${plan.tail.length - 1}`];
+    if (!own.has(name)) return at[name] ?? at[`tail${(plan.tail?.length ?? 2) - 1}`];
     const end = common.has(name) ? (z > middle ? "fore" : "hind") : (forePart as readonly string[]).includes(name) ? "fore" : "hind";
     return at[boneOf(end, name, x >= 0 ? "L" : "R")];
   };
-  const { along, at: spot } = headFrame(plan.head), hinge = spot(0.2, -0.14, 0);
+  const face = plan.head && { ...headFrame(plan.head), hinge: headFrame(plan.head).at(0.2, -0.14, 0) };
   for (let i = 0; i < n; i++) {
     const [x, y, z] = [p[i * 3], p[i * 3 + 1], p[i * 3 + 2]], ax = Math.abs(x);
     for (const c of flesh.shapes) {
@@ -83,7 +83,7 @@ export function weigh(rig: Rig, flesh: Body, surface: Surface, smooth = 6) {
       }
     }
     // Lower lip and chin follow the jaw.
-    const s = ((y - hinge[1]) * along[1] + (z - hinge[2]) * along[2]) / plan.head.length;
+    const s = face ? ((y - face.hinge[1]) * face.along[1] + (z - face.hinge[2]) * face.along[2]) / plan.head.length : 0;
     const row = full.subarray(i * m, i * m + m);
     if (row[at.head] > 0 && s > 0) {
       const u = plan.head.mouth, q = s + 0.2; let j = 1; while (j < u.length - 1 && u[j][0] < q) j++;

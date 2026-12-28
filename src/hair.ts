@@ -89,7 +89,7 @@ export function scatter(surface: Surface, count: number, field: (i: number) => {
 export function locks(size = 512, strips = 4, seed = 2): Uint8Array {
   const out = new Uint8Array(size * size * 4), random = stream(seed), w = size / strips, light = new Float32Array(size * size), cover = new Float32Array(size * size);
   for (let s = 0; s < strips; s++) for (let h = 0; h < 95; h++) {
-    const spread = (random() + random() + random()) / 3, x0 = 0.05 + spread * 0.9, lean = (x0 - 0.5) * (0.25 - 0.75 * random()), wave = random() * 6.28, amp = 0.02 * random(), end = 0.55 + 0.45 * random() ** 0.6, thick = (0.011 + 0.014 * random()) * w, tone = 0.55 + 0.45 * random();
+    const spread = (random() + random() + random()) / 3, x0 = 0.05 + spread * 0.9, lean = (x0 - 0.5) * (0.25 - 0.75 * random()), wave = random() * 6.28, amp = 0.02 * random(), end = 0.55 + 0.45 * random() ** 0.6, thick = (0.011 + 0.014 * random()) * w, tone = 0.7 + 0.3 * random();
     for (let y = 0; y < size; y++) {
       const t = y / size;
       if (t > end) break;
@@ -97,7 +97,7 @@ export function locks(size = 512, strips = 4, seed = 2): Uint8Array {
       for (let i = Math.max(1, Math.floor(x - r - 1)); i <= Math.min(w - 2, Math.ceil(x + r + 1)); i++) {
         const c = clamp(r - Math.abs(i + 0.5 - x) + 0.5), o = y * size + s * w + i;
         if (c <= 0) continue;
-        const shade = tone * (0.78 + 0.3 * (1 - Math.abs(i + 0.5 - x) / (r + 1))) * (0.72 + 0.34 * step(0, 0.35, t));
+        const shade = tone * (0.78 + 0.3 * (1 - Math.abs(i + 0.5 - x) / (r + 1))) * (0.8 + 0.26 * step(0, 0.35, t));
         light[o] += (shade - light[o]) * Math.min(1, c * 1.2); cover[o] = Math.max(cover[o], c);
       }
     }

@@ -29,7 +29,11 @@ export const grooms: Record<string, Groom> = {
     { group: "own", segments: 5, roots: tail(flesh, plan, hold, { count: 60, width: 0.02, ground: plan.fore.low.y * 0.9, from: 0.7 }) },
   ] },
   // A lion's tail ends in a tuft.
-  griffin: { locks: ({ flesh, plan, hold }) => [{ group: "mane", segments: 4, roots: tail(flesh, plan, hold, { count: 70, width: 0.035, ground: 0, from: 0.86, spread: 0.5 }).map((r) => ({ ...r, length: 0.26, droop: 0.12 })) }] },
+griffin: { locks: ({ flesh, plan, surface, site, way, hold }) => [
+    { group: "mane", segments: 4, roots: tail(flesh, plan, hold, { count: 70, width: 0.035, ground: 0, from: 0.86, spread: 0.5 }).map((r) => ({ ...r, length: 0.26, droop: 0.12 })) },
+    // Hackles: the long pointed feathers of an eagle's neck, which stand a little off the breast.
+    { group: "own", segments: 3, roots: scatter(surface, 1300, (i) => { const s = site[i], neck = s.neck * (1 - step(0.1, 0.5, s.face)) * soft(s) * step(0.3, 0.6, s.front); return { length: neck * 0.13, density: neck, lift: 0.14, droop: 0.12 }; }, way, 0.034) },
+  ] },
   // The ruff of a stag hangs from the throat, and is long in winter.
   stag: {
     locks: ({ surface, site, way, season }) => [{ group: "own", segments: 4, roots: scatter(surface, 1500, (i) => { const s = site[i], ruff = s.neck * step(1.62, 1.35, s.p[1]) * soft(s); return { length: ruff * (0.06 + 0.055 * season), density: ruff ** 1.5, lift: 0.22, droop: 0.4 }; }, way, 0.03) }],

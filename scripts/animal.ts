@@ -1,7 +1,7 @@
 // From measures to files: skin, texture atlas, hair, levels of detail and skeleton of one animal, in as many coats as wanted.
 import * as THREE from "three";
 import { bleed, cover } from "../src/atlas.ts";
-import { type Coat, type Colour, grown, ink, type Look, screen, strands, tiles } from "../src/coat.ts";
+import { type Coat, type Colour, grown, ink, type Look, screen, strands, tiles, vanes } from "../src/coat.ts";
 import { eyes, iris } from "../src/eye.ts";
 import { body, type Shape, skin, type Surface, unit, type Vec } from "../src/flesh.ts";
 import type { Groom } from "../src/groom.ts";
@@ -26,7 +26,7 @@ const LOCK = 0.06;
 export async function animal(order: Order, say: (text: string) => void): Promise<Made[]> {
   const { name, style, size: SIZE, photograph } = order, levelsOf = order.levels.map((n) => Math.round(n * (style.share ?? 1))), plan = style.plan?.(order.plan) ?? order.plan, H = plan.hind.top.y, L = plan.head.length, { at } = headFrame(plan.head);
   const shapes = order.shapes ?? flesh(plan), smooth = body(shapes, { floor: 0 }), solid = style.carve ? body(shapes, { floor: 0, extra: (d, x, y, z) => style.carve!(d, x, y, z, H) }) : smooth;
-  const fine = largest(skin(solid, H * 0.0048, [{ axis: 2, from: plan.head.poll.z - 0.08 * L, to: 9, cell: L * 0.0068 }, { axis: 1, from: at(1, -0.25, 0)[1], to: at(0, 0.6, 0)[1], cell: L * 0.0075 }, { axis: 0, from: -0.22 * L, to: 0.22 * L, cell: L * 0.007 }]));
+  const fine = largest(skin(solid, H * (plan.wings ? 0.0065 : 0.0048), [{ axis: 2, from: plan.head.poll.z - 0.08 * L, to: 9, cell: L * 0.0068 }, { axis: 1, from: at(1, -0.25, 0)[1], to: at(0, 0.6, 0)[1], cell: L * 0.0075 }, { axis: 0, from: -0.22 * L, to: 0.22 * L, cell: L * 0.007 }]));
   say(`${fine.index.length / 3} triangles of flesh`);
   const marks = survey(smooth, fine, L), look1 = surveyor(smooth, L);
   const middle = at(0.55, -0.05, 0), low = await thin(fine, levelsOf[0], undefined, style.facets ? 0.2 : 0.02);
@@ -73,7 +73,7 @@ export async function animal(order: Order, say: (text: string) => void): Promise
       for (const job of jobs) { const w = style.clear ? 4 : 3; for (let x = 0; x < 3; x++) job.colour[o * w + x] = screen(made.colour[x] * lit); if (w === 4) job.colour[o * 4 + 3] = 255 * (made.cover ?? 1); }
       if (glow) for (let x = 0; x < 3; x++) glow[o * 3 + x] = screen(made.glow?.[x] ?? 0);
     } else {
-      const hair = (1 - ch.horn) * (1 - ch.bare) * (1 - ch.dark) * (1 - ch.plate), e = wide * 0.5, tile = jobs[0].coat.cover?.(site(p, q, ch, shade)), at = (p: Vec) => tiles(p, way, q, tile!.size, tile!.long);
+      const hair = (1 - ch.horn) * (1 - ch.bare) * (1 - ch.dark) * (1 - ch.plate), e = wide * 0.5, tile = jobs[0].coat.cover?.(site(p, q, ch, shade)), at = (p: Vec) => (tile!.kind === "feathers" ? vanes : tiles)(p, way, q, tile!.size, tile!.long);
       let s0 = 0.5, luck = 0.5;
       if (tile) {
         const t0 = at(p), r = tile.size * 0.07, tx = at([p[0] + side[0] * r, p[1] + side[1] * r, p[2] + side[2] * r]), ty = at([p[0] + way[0] * r, p[1] + way[1] * r, p[2] + way[2] * r]), deep = tile.kind === "scales" ? 3.4 : 1.5, on = 1 - ch.horn;
@@ -135,11 +135,11 @@ export async function animal(order: Order, say: (text: string) => void): Promise
       add(s, gather(s.from), hide, "hide");
       if (level < 2) add(ball, headOnly, eye, "eyes");
       // Fewer and wider locks from afar.
-      const share = [1, 0.42, 0.16, 0][level] ?? 0, wider = [1, 1.7, 2.9][level] ?? 1;
+      const share = [1, 0.42, 0.2, 0][level] ?? 0, wider = [1, 1.7, 2.6][level] ?? 1;
       for (const [c, { group, roots, segments }] of cut.entries()) {
         const some = roots.filter((_, i) => luck(i, c) < share).map((r) => ({ ...r, width: r.width * wider }));
         if (!some.length) continue;
-        const hair = comb(smooth, some, { segments: Math.max(2, Math.round(segments / (1 + level * 0.8))), seed: 7 + c }), h = hair.hold.length, colour = new Float32Array(h * 4);
+        const hair = comb(smooth, some, { segments: Math.max(3, Math.round(segments / (1 + level * 0.5))), seed: 7 + c }), h = hair.hold.length, colour = new Float32Array(h * 4);
         for (let i = 0; i < h; i++) { const own = tint(hair.hold[i]), r = luck(hair.root[i], 91 + c), base: Colour = group === "mane" ? maneInk : own, k = (0.8 + 0.5 * r) * (0.78 + 0.42 * hair.far[i]) * (group === "own" ? 1.35 : 1.25); for (let x = 0; x < 3; x++) colour[i * 4 + x] = clamp(base[x] * k * (x === 2 ? 1 - 0.06 * hair.far[i] : 1)); colour[i * 4 + 3] = 1; }
         add({ ...hair, colour }, order.rig || !rig.index.switch1 ? gather(hair.hold) : swing(rig, hair, gather(hair.hold)), hairStuff, `hair${c || ""}`);
       }
@@ -194,8 +194,10 @@ function facet(m: Part): Part & { from: Uint32Array } {
   }
   return { ...m, ...out };
 }
-function geometry(m: Part, j: Uint8Array, w: Float32Array) {
+/** Whole numbers of two bytes are exact enough for weights and colours, and half as large. */
+const short = (a: Float32Array, size: number) => new THREE.BufferAttribute(Uint16Array.from(a, (v) => Math.round(clamp(v) * 65535)), size, true);
+export function geometry(m: Part, j: Uint8Array, w: Float32Array) {
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(m.position, 3)); g.setAttribute("normal", new THREE.BufferAttribute(m.normal, 3)); g.setAttribute("uv", new THREE.BufferAttribute(m.uv, 2));
-  if (m.colour) g.setAttribute("color", new THREE.BufferAttribute(m.colour, 4));
-  g.setAttribute("skinIndex", new THREE.BufferAttribute(j, 4)); g.setAttribute("skinWeight", new THREE.BufferAttribute(w, 4)); g.setIndex(new THREE.BufferAttribute(m.index, 1)); return g;
+  if (m.colour) g.setAttribute("color", short(m.colour, 4));
+  g.setAttribute("skinIndex", new THREE.BufferAttribute(j, 4)); g.setAttribute("skinWeight", short(w, 4)); g.setIndex(new THREE.BufferAttribute(m.position.length / 3 < 65535 ? Uint16Array.from(m.index) : m.index, 1)); return g;
 }
