@@ -1,0 +1,24 @@
+{
+  "name": "@moritzbrantner/creature-kit",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Animals and monsters sculpted from their anatomy: one skin, gaits that keep their feet planted, grown coats, parts that join and herds",
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": { ".": "./src/index.ts" },
+  "scripts": {
+    "check": "tsc -p . && bun test --parallel=2",
+    "test": "bun test --parallel=2"
+  },
+  "dependencies": {
+    "@moritzbrantner/asset-kit-core": "git+https://github.com/moritzbrantner/asset-kit-core.git#48b0bb1",
+    "meshoptimizer": "^1.3.0",
+    "three": "0.188.0"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.5.0",
+    "@types/three": "0.188.0",
+    "typescript": "7.1.2"
+  }
+}
