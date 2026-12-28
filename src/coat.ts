@@ -3,7 +3,8 @@
 import type { Vec } from "./flesh.ts";
 import { clamp, noise, rough, step } from "./noise.ts";
 import type { Growth } from "./pattern.ts";
-import type { Site } from "./site.ts";
+import type { Plan } from "./quadruped.ts";
+import { type Site, stripeWay } from "./site.ts";
 
 export type Colour = [number, number, number];
 const toLinear = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
@@ -13,7 +14,7 @@ export const screen = (c: number) => Math.round(255 * clamp(c <= 0.0031308 ? c *
 const mix = (a: Colour, b: Colour, t: number): Colour => { const k = clamp(t); return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k]; };
 
 export type Look = { /** 0 newborn, 1 grown */ age?: number; /** 0 summer, 1 winter */ season?: number; seed?: number };
-export type Coat = { name: string; species: string; growth?: (look: Required<Look>) => Growth | undefined; paint(site: Site, look: Required<Look>): Colour; mane?: string; /** Length of the hair on the body against the species' own */ length?: number; iris?: string };
+export type Coat = { name: string; species: string; growth?: (look: Required<Look>, plan: Plan) => Growth | undefined; paint(site: Site, look: Required<Look>): Colour; mane?: string; /** Length of the hair on the body against the species' own */ length?: number; iris?: string };
 
 /** Skin that carries no hair, hoof and horn are much the same for all breeds of a species. */
 const finish = (s: Site, c: Colour, skin: Colour, horn: Colour, hornTip: Colour, inner: Colour): Colour => {
@@ -72,6 +73,16 @@ export const coats: Coat[] = [
       return mix(c, ink("#e8e1d4"), step(-0.03, 0.03, patch + edge(s, 1, 3) * 0.03));
     },
   }),
+  {
+    name: "zebra", species: "zebra", mane: "#2a211c", iris: "#24140b", growth: (look, plan) => ({ kind: "stripes", scale: 0.082, seed: look.seed, along: stripeWay(plan) }),
+    paint(s, look) {
+      // The stripes fade out under the belly, close into black on the muzzle and turn into rings on the legs.
+      const white = mix(ink("#e9e0d0"), ink("#d9c6a6"), step(0.2, 0.9, s.back) * 0.5), dark = ink("#1c1614"), stripe = step(0.34, 0.6, s.mark + edge(s, 1.5, 12) * 0.05) * step(-0.02, 0.22, s.back + s.leg * 2 + s.face);
+      let c = mix(white, dark, stripe);
+      c = mix(c, ink("#2b1f1a"), s.face * step(0.74, 0.86, s.s)); c = mix(c, dark, s.spine * 0.7);
+      return finish(s, live(s, c, 0.16), horseSkin, hoof, hoof, ink("#cfc3b0"));
+    },
+  },
   ...(["red", "winter"] as const).map((name): Coat => ({
     name: name === "red" ? "red deer" : "highland deer", species: "deer", iris: "#20120a", mane: "#4b382a",
     growth: (look) => (look.age < 0.6 ? { kind: "spots", scale: 0.085, seed: look.seed } : undefined),

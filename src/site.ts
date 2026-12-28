@@ -55,7 +55,7 @@ export function siter(plan: Plan) {
   const ring = (z: number) => { let i = 1; while (i < plan.trunk.length - 1 && plan.trunk[i].z < z) i++; const a = plan.trunk[i - 1], b = plan.trunk[i], t = clamp((z - a.z) / (b.z - a.z)); return [a.bottom + (b.bottom - a.bottom) * t, a.top + (b.top - a.top) * t]; };
   return (p: Vec, n: Vec, c: Record<Channel, number>, ao = 1, strand = 0.5, mark = 0): Site => {
     const [x, y, z] = p, [lo, hi] = ring(z), fore = z > 0, q: Vec = [0, y - o[1], z - o[2]];
-    const s = (q[1] * f.along[1] + q[2] * f.along[2]) / L, u = (q[1] * f.up[1] + q[2] * f.up[2]) / L;
+    const s = (q[1] * f.along[1] + q[2] * f.along[2]) / L, u = (q[1] * f.up[1] + q[2] * f.up[2]) / L / (plan.head.fat ?? 1);
     return {
       ...c, p, n, ao, strand, mark, s, u, fore,
       back: clamp(((y - lo) / (hi - lo)) * 0.8 + 0.1 + n[1] * 0.22), leg: clamp(((fore ? elbow : knee) - y) / (fore ? elbow : knee)) * (y < lo + 0.02 * top ? 1 : step(0.05, 0.4, Math.abs(x) / (plan.fore.low.x * 2))),
@@ -80,5 +80,17 @@ export function layOf(rig: Rig) {
     let x = 0, y = 0, z = 0;
     for (let k = 0; k < 4; k++) { const w = weights[i * 4 + k], b = way[joints[i * 4 + k]]; x += b[0] * w; y += b[1] * w; z += b[2] * w; }
     return [x, y, z];
+  };
+}
+
+/** The way stripes run: down the flanks, round the legs, along the face, and slanting back over the rump. */
+export function stripeWay(plan: Plan) {
+  const f = headFrame(plan.head), { fore, hind, trunk } = plan, belly = Math.min(...trunk.map((r) => r.bottom)), poll = f.at(0.05, 0, 0), smooth = (a: number, b: number, x: number) => step(a, b, x);
+  return (x: number, y: number, z: number): Vec => {
+    const face = smooth(-0.05 * plan.head.length, 0.15 * plan.head.length, (y - poll[1]) * f.along[1] + (z - poll[2]) * f.along[2]) * smooth(poll[2] - 0.1, poll[2], z);
+    const leg = smooth(belly + 0.12 * belly, belly - 0.12 * belly, y), l = z > 0 ? fore : hind, joints = [l.middle, l.ankle, l.foot], mid = joints.find((j) => j.y < y) ?? l.foot, round = unit([-(z - mid.z), 0, Math.abs(x) - mid.x]);
+    const rump = smooth(hind.upper.z + 0.12, hind.top.z - 0.12, z) * (1 - leg), sign = x < 0 ? -1 : 1;
+    const flank: Vec = unit([0, 1 - rump * 0.62, rump * 0.78]);
+    return unit([0, 1, 2].map((c) => (flank[c] * (1 - leg) + round[c] * leg * (c === 0 ? sign : 1)) * (1 - face) + f.along[c] * face) as Vec);
   };
 }

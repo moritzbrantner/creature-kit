@@ -41,7 +41,7 @@ export async function animal(order: Order, say: (text: string) => void): Promise
   mesh.from.forEach((i, o) => lays.set(lays0.subarray(i * 3, i * 3 + 3), o * 3));
   const map = cover(mesh, SIZE), near = new Nearby(fine.position, H * 0.009), site = siter(plan), n = SIZE * SIZE;
   const jobs = order.coats.map(({ coat, look, ...rest }) => {
-    const full = grown({ seed: 4, ...look }), growth = style.natural === false ? undefined : coat.growth?.(full);
+    const full = grown({ seed: 4, ...look }), growth = style.natural === false ? undefined : coat.growth?.(full, plan);
     let grownOn: { near: Nearby; mark: Float32Array } | undefined;
     if (growth) { const canvas = skin(smooth, canvasCell(growth)); grownOn = { near: new Nearby(canvas.position, canvasCell(growth) * 1.6), mark: grow(canvas, growth) }; }
     return { ...rest, coat, look: full, grownOn, colour: new Uint8Array(n * 3) };

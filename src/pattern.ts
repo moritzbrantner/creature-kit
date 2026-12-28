@@ -13,7 +13,7 @@ export type Growth = {
   along?: (x: number, y: number, z: number) => Vec;
   steps?: number;
 };
-const recipes = { spots: [0.0367, 0.0649], stripes: [0.0545, 0.062], net: [0.039, 0.058] } as const;
+export const recipes: Record<Growth["kind"], readonly [number, number]> = { spots: [0.03, 0.062], stripes: [0.046, 0.0625], net: [0.039, 0.058] };
 /** Edges of the mesh between neighbouring marks when the substances spread at full speed. */
 const REACH = 11;
 
@@ -47,20 +47,23 @@ export function grow(surface: Surface, growth: Growth, links = linksOf(surface))
     for (let e = start[i]; e < start[i + 1]; e++) {
       const j = to[e], d: Vec = [p[j * 3] - p[i * 3], p[j * 3 + 1] - p[i * 3 + 1], p[j * 3 + 2] - p[i * 3 + 2]], l = Math.hypot(...d) || 1e-6;
       const c = way ? (d[0] * way[0] + d[1] * way[1] + d[2] * way[2]) / l : 0;
-      sum += weight[e] = way ? 0.16 + 2.2 * c * c : 1;
+      sum += weight[e] = way ? 0.3 + 1.7 * c * c : 1;
     }
     for (let e = start[i]; e < start[i + 1]; e++) weight[e] /= sum;
   }
   // The substances spread slower on a coarse mesh and faster on a fine one, so that the marks keep their size.
   const spread = Math.min(1, (growth.scale / (REACH * edge)) ** 2), du = 0.95 * spread, dv = 0.475 * spread;
   let u = new Float32Array(n).fill(1), v = new Float32Array(n), u2 = new Float32Array(n), v2 = new Float32Array(n);
-  const f = 2.6 / growth.scale;
-  for (let i = 0; i < n; i++) if (noise(p[i * 3] * f, p[i * 3 + 1] * f, p[i * 3 + 2] * f, growth.seed) > 0.18) { v[i] = 0.5; u[i] = 0.4; }
+  // Stripes need one substance that runs along them and one that spreads evenly. If both ran, they would only be stretched.
+  // An island must begin larger than it ends, or it dies.
+  const f = (growth.kind === "spots" ? 1.15 : 2.6) / growth.scale;
+  for (let i = 0; i < n; i++) if (noise(p[i * 3] * f, p[i * 3 + 1] * f, p[i * 3 + 2] * f, growth.seed) > (growth.kind === "spots" ? 0.24 : 0.18)) { v[i] = 0.5; u[i] = 0.4; }
   const steps = growth.steps ?? (growth.kind === "spots" ? 3600 : 2600);
   for (let turn = 0; turn < steps; turn++) {
     for (let i = 0; i < n; i++) {
       let a = 0, b = 0;
-      for (let e = start[i], end = start[i + 1]; e < end; e++) { const j = to[e], w = weight[e]; a += u[j] * w; b += v[j] * w; }
+      for (let e = start[i], end = start[i + 1]; e < end; e++) { const j = to[e]; a += u[j]; b += v[j] * weight[e]; }
+      a /= start[i + 1] - start[i];
       const r = u[i] * v[i] * v[i];
       u2[i] = u[i] + du * (a - u[i]) - r + feed * (1 - u[i]);
       v2[i] = v[i] + dv * (b - v[i]) + r - (feed + kill) * v[i];

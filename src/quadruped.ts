@@ -22,6 +22,8 @@ export type HeadPlan = {
   /** Mass of the chewing muscle. */
   cheek: { s: number; up: number; side: number; size: Vec };
   brow?: number;
+  /** Height and width of the head against its length. A young head is short. */
+  fat?: number;
   extra?: (at: (s: number, up: number, side: number) => Vec, way: (s: number, up: number, side: number) => Vec, length: number) => Shape[];
 };
 export type LegPlan = {
@@ -55,18 +57,18 @@ const st = (at: Vec, [side, up, down]: Girth): Station => ({ at, side, up, down 
 
 /** Frame of the head: `s` runs from the poll to the lips, `up` out of the forehead. */
 export function headFrame(plan: HeadPlan) {
-  const a = (plan.pitch * Math.PI) / 180, L = plan.length, along: Vec = [0, -Math.sin(a), Math.cos(a)], up: Vec = [0, Math.cos(a), Math.sin(a)];
+  const a = (plan.pitch * Math.PI) / 180, L = plan.length, fat = plan.fat ?? 1, along: Vec = [0, -Math.sin(a), Math.cos(a)], up: Vec = [0, Math.cos(a), Math.sin(a)];
   const way = (s: number, u: number, x: number): Vec => [x, along[1] * s + up[1] * u, along[2] * s + up[2] * u];
-  const at = (s: number, u: number, x: number): Vec => { const w = way(s * L, u * L, x * L); return [w[0], w[1] + plan.poll.y, w[2] + plan.poll.z]; };
+  const at = (s: number, u: number, x: number): Vec => { const w = way(s * L, u * L * fat, x * L * fat); return [w[0], w[1] + plan.poll.y, w[2] + plan.poll.z]; };
   return { at, way, along, up };
 }
 
 function headShapes(plan: HeadPlan, k: number): Shape[] {
-  const { at, way } = headFrame(plan), L = plan.length, out: Shape[] = [];
-  const rings: Station[] = plan.rings.map((r) => { const c = r.bottom + (r.top - r.bottom) * 0.52; return { at: at(r.s, c, 0), side: r.side * L, up: (r.top - c) * L, down: (c - r.bottom) * L }; });
+  const { at, way } = headFrame(plan), L = plan.length, fat = plan.fat ?? 1, out: Shape[] = [];
+  const rings: Station[] = plan.rings.map((r) => { const c = r.bottom + (r.top - r.bottom) * 0.52; return { at: at(r.s, c, 0), side: r.side * L * fat, up: (r.top - c) * L * fat, down: (c - r.bottom) * L * fat }; });
   out.push({ kind: "tube", stations: rings, k, mark: "head", bone: "head", power: plan.power ?? 2.3, cap: [0.9, 0.6] });
   const { cheek, eye, ear, nostril, brow = 1 } = plan;
-  out.push({ kind: "lump", at: at(cheek.s, cheek.up, cheek.side), size: [cheek.size[0] * L, cheek.size[1] * L, cheek.size[2] * L], along: way(1, 0.12, -0.08), up: way(0, 1, 0.1), k: 0.05 * L, mark: "head", bone: "head" });
+  out.push({ kind: "lump", at: at(cheek.s, cheek.up, cheek.side), size: [cheek.size[0] * L * fat, cheek.size[1] * L * fat, cheek.size[2] * L], along: way(1, 0.12, -0.08), up: way(0, 1, 0.1), k: 0.05 * L, mark: "head", bone: "head" });
   // The eye lies in a ring of bone: the brow above, the cheekbone running on from below it.
   const e = at(eye.s, eye.up, eye.side), r = eye.size * L, a = (eye.forward * Math.PI) / 180, look = way(Math.sin(a), 0.1, Math.cos(a)), lid = eye.lid ?? 1;
   out.push({ kind: "lump", at: at(eye.s - 0.02, eye.up + eye.size * 0.62, eye.side - eye.size * 0.55), size: [r * 1.0, r * 0.85, r * 1.75], along: way(1, -0.15, 0.28), up: way(0, 1, 0), k: r * 1.1 * brow, mark: "head", bone: "head" });

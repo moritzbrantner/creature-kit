@@ -82,7 +82,7 @@ export function weigh(rig: Rig, flesh: Body, surface: Surface, smooth = 6) {
     if (row[at.head] > 0 && s > 0) {
       const u = plan.head.mouth, q = s + 0.2; let j = 1; while (j < u.length - 1 && u[j][0] < q) j++;
       const [a, b] = [u[j - 1], u[j]], line = a[1] + (b[1] - a[1]) * Math.max(0, Math.min(1, (q - a[0]) / (b[0] - a[0]))), f = headFrame(plan.head), c = f.at(0, 0, 0);
-      const up = ((y - c[1]) * f.up[1] + (z - c[2]) * f.up[2]) / plan.head.length, share = Math.min(1, Math.max(0, (line - up) / 0.02)) * Math.min(1, Math.max(0, s / 0.35));
+      const up = ((y - c[1]) * f.up[1] + (z - c[2]) * f.up[2]) / plan.head.length / (plan.head.fat ?? 1), share = Math.min(1, Math.max(0, (line - up) / 0.02)) * Math.min(1, Math.max(0, s / 0.35));
       row[at.jaw] += row[at.head] * share; row[at.head] *= 1 - share;
     }
     let sum = 0; for (let b = 0; b < m; b++) sum += row[b];
