@@ -3,7 +3,9 @@ import { MeshoptSimplifier } from "meshoptimizer";
 import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import type { Skin } from "../src/atlas.ts";
-import type { Body, Surface } from "../src/flesh.ts";
+import type { Body, Surface, Vec } from "../src/flesh.ts";
+import * as THREE from "three";
+import { png } from "./clay.ts";
 
 const root = join(import.meta.dir, "..");
 /** Fewer triangles, spent where the normals change. */
@@ -26,11 +28,12 @@ export function largest(surface: Surface, share = 0.02): Surface {
   const most = Math.max(...count.values());
   return { ...surface, index: index.filter((_, i) => count.get(find(index[i - (i % 3)]))! >= most * share) };
 }
-export function unwrap(surface: Surface, size: number, name: string): Skin & { from: Uint32Array } {
+export function unwrap(surface: Surface, size: number, name: string, warp: (p: Vec) => Vec = (p) => p): Skin & { from: Uint32Array } {
   const dir = join(root, ".kit/bake"); mkdirSync(dir, { recursive: true });
   const [a, b] = [join(dir, `${name}.in`), join(dir, `${name}.uv`)], n = surface.position.length / 3;
   const raw = new Uint8Array(8 + n * 24 + surface.index.length * 4);
-  raw.set(new Uint8Array(Int32Array.of(n, surface.index.length / 3).buffer)); raw.set(new Uint8Array(surface.position.slice().buffer), 8); raw.set(new Uint8Array(surface.normal.slice().buffer), 8 + n * 12); raw.set(new Uint8Array(surface.index.slice().buffer), 8 + n * 24);
+  raw.set(new Uint8Array(Int32Array.of(n, surface.index.length / 3).buffer)); const sent = surface.position.slice(); for (let i = 0; i < n; i++) sent.set(warp([sent[i * 3], sent[i * 3 + 1], sent[i * 3 + 2]]), i * 3);
+  raw.set(new Uint8Array(sent.buffer), 8); raw.set(new Uint8Array(surface.normal.slice().buffer), 8 + n * 12); raw.set(new Uint8Array(surface.index.slice().buffer), 8 + n * 24);
   Bun.write(a, raw);
   const run = Bun.spawnSync([join(root, ".kit/venv/bin/python"), "-I", join(import.meta.dir, "unwrap.py"), a, b, String(size)]);
   if (run.exitCode) throw new Error(run.stderr.toString());
@@ -52,9 +55,20 @@ export function hollow(flesh: Body, surface: Surface, size: number): Float32Arra
   }
   return out;
 }
-/** PNG files become KTX2: colour small, normals exact. */
-export async function ktx(png: string, out: string, kind: "color" | "normal" | "orm") {
-  const how = kind === "color" ? ["--format", "R8G8B8_SRGB", "--assign-oetf", "srgb", "--encode", "basis-lz", "--clevel", "2", "--qlevel", "190"] : kind === "orm" ? ["--format", "R8G8B8_UNORM", "--assign-oetf", "linear", "--encode", "basis-lz", "--clevel", "2", "--qlevel", "140"] : ["--format", "R8G8B8_UNORM", "--assign-oetf", "linear", "--encode", "uastc", "--uastc-quality", "1", "--uastc-rdo", "--uastc-rdo-l", "1.2", "--zstd", "18"];
-  const run = Bun.spawnSync(["ktx", "create", ...how, "--assign-primaries", "bt709", "--generate-mipmap", "--threads", "3", png, out]);
-  if (run.exitCode) throw new Error(run.stderr.toString() + run.stdout.toString());
+/** A picture as KTX2, which a graphics card reads as it is. Colour is small, relief is close to exact. `cut` carries cover. */
+export async function picture(data: Uint8Array, from: number, to: number, kind: "color" | "normal" | "orm" | "cut"): Promise<THREE.Texture> {
+  const dir = join(root, ".kit/ktx"), channels = kind === "cut" ? 4 : 3; mkdirSync(dir, { recursive: true });
+  let bytes = data;
+  if (to < from) { const f = from / to; bytes = new Uint8Array(to * to * channels); for (let y = 0; y < to; y++) for (let x = 0; x < to; x++) for (let c = 0; c < channels; c++) { let sum = 0; for (let v = 0; v < f; v++) for (let u = 0; u < f; u++) sum += data[((y * f + v) * from + x * f + u) * channels + c]; bytes[(y * to + x) * channels + c] = sum / f / f; } }
+  const id = `${kind}-${to}-${new Bun.CryptoHasher("sha256").update(bytes).digest("hex").slice(0, 16)}`, out = join(dir, `${id}.ktx2`), srgb = kind === "color" || kind === "cut";
+  if (!await Bun.file(out).exists()) {
+    const file = join(dir, `${id}.png`); await Bun.write(file, png(bytes, to, to));
+    const how = ["--format", `R8G8B8${kind === "cut" ? "A8" : ""}_${srgb ? "SRGB" : "UNORM"}`, "--assign-tf", srgb ? "srgb" : "linear", "--assign-primaries", "bt709", "--generate-mipmap", "--threads", "2", ...(kind === "normal" || kind === "cut" ? ["--encode", "uastc", "--uastc-quality", "1", "--uastc-rdo", "--uastc-rdo-l", kind === "cut" ? "1" : "3", "--zstd", "20"] : ["--encode", "basis-lz", "--clevel", "2", "--qlevel", kind === "color" ? "190" : "150"])];
+    const run = Bun.spawn(["ktx", "create", ...how, file, out], { stderr: "pipe" });
+    if (await run.exited) throw new Error(await new Response(run.stderr).text());
+    rmSync(file);
+  }
+  const map = new THREE.Texture(); map.name = kind; map.flipY = false; map.wrapS = map.wrapT = kind === "cut" ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; if (srgb) map.colorSpace = THREE.SRGBColorSpace;
+  map.userData.image = { bytes: new Uint8Array(await Bun.file(out).arrayBuffer()), mimeType: "image/ktx2" };
+  return map;
 }

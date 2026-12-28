@@ -37,6 +37,8 @@ export type Plan = {
   hind: LegPlan;
   foot: { kind: "hoof" | "cloven" | "paw"; fore: Vec; hind: Vec };
   tail: Station[];
+  /** Height of the end of the tail's hair, if it is long enough to swing. */
+  switch?: number;
   muscle: { shoulder: number; triceps: number; rump: number; thigh: number; gaskin: number; chest: number };
   k: number;
   extra?: Shape[];

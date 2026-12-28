@@ -5,32 +5,39 @@ import { headFrame, type Plan } from "./quadruped.ts";
 import type { Rig } from "./rig.ts";
 
 /** Channels kept for every point of the skin. */
-export const channels = ["horn", "bare", "face", "ear", "dark", "fur"] as const;
+export const channels = ["horn", "bare", "face", "ear", "dark", "plate"] as const;
 export type Channel = (typeof channels)[number];
 const HORN = new Set(["hoof", "claw", "horn", "antler", "beak"]), BARE = new Set(["nosepad", "pad", "coronet"]), FACE = new Set(["head", "nose", "chin", "lid"]);
+/** Scales along a back or belly, and the skin of wings. */
+const PLATE = new Set(["plate", "web"]);
 
-/** Looks at the flesh under each point. `scale` is the size of the animal's head. */
-export function survey(flesh: Body, surface: Surface, scale: number): Record<Channel, Float32Array> {
-  const n = surface.position.length / 3, p = surface.position, out = Object.fromEntries(channels.map((c) => [c, new Float32Array(n)])) as Record<Channel, Float32Array>;
+/** Looks at the flesh at one point. `scale` is the size of the animal's head. */
+export function surveyor(flesh: Body, scale: number) {
   const w = 0.012 * scale;
-  for (let i = 0; i < n; i++) {
-    const x = Math.abs(p[i * 3]), y = p[i * 3 + 1], z = p[i * 3 + 2];
-    let horn = 9, bare = 9, face = 9, ear = 9, rest = 9, inside = 9, dark = 9;
+  return (px: number, y: number, z: number, out: Record<Channel, number>) => {
+    const x = Math.abs(px);
+    let horn = 9, bare = 9, face = 9, ear = 9, rest = 9, inside = 9, dark = 9, plate = 9;
     for (const c of flesh.shapes) {
       const dx = x - c.centre[0], dy = y - c.centre[1], dz = z - c.centre[2], far = c.radius + 0.12;
       if (dx * dx + dy * dy + dz * dz > far * far) continue;
       const d = c.distance(x, y, z), mark = c.shape.mark ?? "";
       if (c.cut) { if (mark === "earInside") inside = Math.min(inside, Math.abs(d)); else if (mark === "nostril" || mark === "mouth" || mark === "lid") dark = Math.min(dark, Math.abs(d) * (mark === "lid" ? 1.4 : 1)); continue; }
-      if (HORN.has(mark)) horn = Math.min(horn, d); else if (BARE.has(mark)) bare = Math.min(bare, d); else if (mark === "ear") ear = Math.min(ear, d); else if (FACE.has(mark)) face = Math.min(face, d); else rest = Math.min(rest, d);
+      if (HORN.has(mark)) horn = Math.min(horn, d); else if (PLATE.has(mark)) plate = Math.min(plate, d); else if (BARE.has(mark)) bare = Math.min(bare, d); else if (mark === "ear") ear = Math.min(ear, d); else if (FACE.has(mark)) face = Math.min(face, d); else rest = Math.min(rest, d);
     }
-    const soft = Math.min(bare, face, ear, rest);
-    out.horn[i] = step(w * 0.35, -w * 0.35, horn - soft);
-    out.bare[i] = step(w, -w * 0.4, bare - Math.min(face, rest));
-    out.face[i] = step(0.1 * scale, -0.05 * scale, Math.min(face, ear) - rest);
-    out.ear[i] = step(w * 0.7, 0, inside) * step(w * 2, 0, ear);
-    out.dark[i] = step(w * 0.9, 0, dark);
-    out.fur[i] = 1;
-  }
+    const soft = Math.min(bare, face, ear, rest, plate);
+    out.horn = step(w * 0.25, -w * 0.25, horn - soft);
+    out.bare = step(w, -w * 0.4, bare - Math.min(face, rest));
+    out.face = step(0.1 * scale, -0.05 * scale, Math.min(face, ear) - rest);
+    out.ear = step(w * 0.7, 0, inside) * step(w * 2, 0, ear);
+    out.dark = step(w * 0.9, 0, dark);
+    out.plate = step(w * 0.6, -w * 0.6, plate - Math.min(face, rest));
+    return out;
+  };
+}
+export const blank = (): Record<Channel, number> => ({ horn: 0, bare: 0, face: 0, ear: 0, dark: 0, plate: 0 });
+export function survey(flesh: Body, surface: Surface, scale: number): Record<Channel, Float32Array> {
+  const p = surface.position, n = p.length / 3, out = Object.fromEntries(channels.map((c) => [c, new Float32Array(n)])) as Record<Channel, Float32Array>, look = surveyor(flesh, scale), at = blank();
+  for (let i = 0; i < n; i++) { look(p[i * 3], p[i * 3 + 1], p[i * 3 + 2], at); for (const c of channels) out[c][i] = at[c]; }
   return out;
 }
 

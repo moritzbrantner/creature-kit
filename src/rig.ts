@@ -35,6 +35,8 @@ export function rigOf(plan: Plan): Rig {
   add("jaw", "head", f.at(0.2, -0.14, 0));
   for (const [i, s] of sides.entries()) add(`ear${s}`, "head", (([x, y, z]) => [x * (i ? -1 : 1), y, z] as Vec)(f.at(head.ear.s, head.ear.up, head.ear.side)));
   tail.forEach((t, i) => { if (i < tail.length - 1) add(`tail${i + 1}`, i ? `tail${i}` : "pelvis", t.at); });
+  // The hair of a long tail
+  if (plan.switch) { add("switch1", `tail${tail.length - 1}`, tail.at(-1)!.at); add("switch2", "switch1", [0, (tail.at(-1)!.at[1] + plan.switch) / 2, tail.at(-1)!.at[2] - 0.02]); }
   for (const [i, s] of sides.entries()) {
     const put = (end: "fore" | "hind", leg: LegPlan, parts: readonly string[], joints: (keyof LegPlan)[], from: string) => parts.forEach((part, n) => {
       const j = leg[joints[n]] as { x: number; y: number; z: number };

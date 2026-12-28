@@ -43,7 +43,7 @@ const horse = (name: string, o: { body: string; belly: string; points: string; m
     paint(s, look) {
       let c = mix(belly, body, step(0.02, 0.6, s.back));
       c = mix(c, body, look.season * 0.3);
-      c = mix(c, points, Math.max(step(0.38, 0.62, s.leg + edge(s, 0.5) * 0.06), step(0.6, 1, s.ear) * 0.5, s.tail));
+      c = mix(c, points, Math.max(step(0.24, 0.72, s.leg + edge(s, 0.5) * 0.08), step(0.6, 1, s.ear) * 0.5, s.tail));
       c = mix(c, muzzle, s.face * step(0.66, 0.92, s.s) * 0.92);
       c = mix(c, muzzle, s.face * 0.4 * step(0.16, 0.05, Math.hypot(s.s - 0.34, s.u + 0.03)));
       c = o.how ? o.how(s, c, look) : c;
