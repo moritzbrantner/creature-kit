@@ -22,6 +22,8 @@ export type HeadPlan = {
   /** Mass of the chewing muscle. */
   cheek: { s: number; up: number; side: number; size: Vec };
   brow?: number;
+  /** Without the bony ridge that runs from the eye to the muzzle. */
+  smooth?: boolean;
   /** Height and width of the head against its length. A young head is short. */
   fat?: number;
   extra?: (at: (s: number, up: number, side: number) => Vec, way: (s: number, up: number, side: number) => Vec, length: number) => Shape[];
@@ -31,13 +33,21 @@ export type LegPlan = {
   /** Thickness at half of the first long bone, at the joints and between them, from top to foot. */
   girth: Record<"arm" | "forearm" | "forearmLow" | "knee" | "cannon" | "cannonLow" | "ankle" | "pastern", Girth>;
 };
+export type Foot = "hoof" | "cloven" | "paw" | "talon";
+/** A wing half spread: shoulder, elbow, wrist and the end of the hand, and the rays that carry feathers or skin. */
+export type Wing = {
+  kind: "feather" | "web"; arm: [Vec, Vec, Vec, Vec]; thick: [number, number, number, number];
+  /** Each ray starts on a bone of the arm (1 upper, 2 fore, 3 hand), at a place, and points to its tip. */
+  rays: { on: 1 | 2 | 3; at: Vec; tip: Vec }[];
+};
 export type Plan = {
   trunk: Ring[]; neck: Station[]; head: HeadPlan;
   /** top = top of the shoulder blade, upper = point of the shoulder, middle = elbow, low = knee */
   fore: LegPlan;
   /** top = hip joint, upper = stifle, middle = hock, low = unused */
   hind: LegPlan;
-  foot: { kind: "hoof" | "cloven" | "paw"; fore: Vec; hind: Vec };
+  foot: { kind: Foot; /** Kind of the forefeet, if they are others. */ front?: Foot; fore: Vec; hind: Vec };
+  wings?: Wing;
   tail: Station[];
   /** Height of the end of the tail's hair, if it is long enough to swing. */
   switch?: number;
@@ -72,7 +82,7 @@ function headShapes(plan: HeadPlan, k: number): Shape[] {
   // The eye lies in a ring of bone: the brow above, the cheekbone running on from below it.
   const e = at(eye.s, eye.up, eye.side), r = eye.size * L, a = (eye.forward * Math.PI) / 180, look = way(Math.sin(a), 0.1, Math.cos(a)), lid = eye.lid ?? 1;
   out.push({ kind: "lump", at: at(eye.s - 0.02, eye.up + eye.size * 0.62, eye.side - eye.size * 0.55), size: [r * 1.0, r * 0.85, r * 1.75], along: way(1, -0.15, 0.28), up: way(0, 1, 0), k: r * 1.1 * brow, mark: "head", bone: "head" });
-  out.push({ kind: "tube", stations: [
+  if (!plan.smooth) out.push({ kind: "tube", stations: [
     { at: at(eye.s - 0.1, eye.up - eye.size * 0.7, eye.side - eye.size * 0.9), side: r * 0.5, up: r * 0.5, down: r * 0.5 },
     { at: at(eye.s + 0.02, eye.up - eye.size * 1.25, eye.side - eye.size * 0.55), side: r * 0.55, up: r * 0.55, down: r * 0.55 },
     { at: at(eye.s + 0.16, eye.up - eye.size * 1.7, eye.side - 0.03), side: r * 0.38, up: r * 0.38, down: r * 0.38 },
@@ -187,6 +197,14 @@ function footShapes(kind: Plan["foot"]["kind"], foot: Joint, ankle: Joint, [w, l
       { kind: "lump", mark: "hoof", at: [foot.x + s * w * 0.42, ankle.y - (ankle.y - foot.y) * 0.18, ankle.z - l * 0.46], size: [w * 0.24, l * 0.12, h * 0.4], along: [0, 1, 0.3], up: [0, 0, 1], k: 0.004, bone },
     ];
   });
+  if (kind === "talon") return [[-0.62, 1], [0, 1.18], [0.62, 1], [0.1, -0.72]].flatMap(([x, far]): Shape[] => {
+    // Three toes ahead and one behind, each arched over two knuckles, with a hooked claw.
+    const at = (t: number, up: number): Vec => [foot.x + x * w * t, h * up, foot.z - l * 0.16 + l * 0.62 * far * t], r = w * 0.24, ring = (p: Vec, q: number): Station => ({ at: p, side: r * q, up: r * q, down: r * q });
+    return [
+      { kind: "tube", mark: "talon", bone, k: k * 0.3, cap: 0.9, stations: [ring(at(0, 1), 1.15), ring(at(0.3, 0.92), 1), ring(at(0.42, 0.62), 0.92), ring(at(0.62, 0.62), 1.02), ring(at(0.76, 0.36), 0.86), ring(at(0.95, 0.4), 0.92)] },
+      { kind: "tube", mark: "claw", bone, k: 0.004, cap: 1, stations: [ring(at(0.93, 0.44), 0.7), ring(at(1.12, 0.5), 0.52), ring(at(1.26, 0.28), 0.3), ring(at(1.31, 0.02), 0.08)] },
+    ];
+  });
   // Paw: four toes, each a knuckle and a pad, under a low wrist.
   const toes: Shape[] = [
     { kind: "lump", mark: "paw", at: [foot.x, h * 0.72, foot.z - l * 0.2], size: [w * 0.86, h * 0.72, l * 0.5], along: [0, -0.18, 1], k: k * 0.4, bone },
@@ -210,6 +228,15 @@ function footShapes(kind: Plan["foot"]["kind"], foot: Joint, ankle: Joint, [w, l
   return toes;
 }
 
+function wingShapes({ kind, arm, thick, rays }: Wing, k: number): Shape[] {
+  const ring = (at: Vec, r: number, flat = 0.75): Station => ({ at, side: r, up: r * flat, down: r * flat }), between = (a: Vec, b: Vec, t: number): Vec => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+  return [
+    { kind: "lump", mark: "trunk", bone: "chest+wing1", at: between(arm[0], arm[1], 0.1), size: [thick[0] * 1.5, thick[0] * 1.25, thick[0] * 2.1], k: k * 2.2 },
+    { kind: "tube", mark: "wing", bone: ["wing1", "wing1", "wing1+wing2", "wing2", "wing2+wing3", "wing3"], k: k * 0.9, cap: 0.9, stations: [ring(arm[0], thick[0]), ring(between(arm[0], arm[1], 0.5), thick[0] * 0.92), ring(arm[1], thick[1]), ring(between(arm[1], arm[2], 0.45), thick[1] * 0.95), ring(arm[2], thick[2]), ring(arm[3], thick[3])] },
+    ...(kind === "web" ? rays.flatMap(({ at, tip, on }, i): Shape[] => (on < 3 ? [] : [{ kind: "tube", mark: "wing", bone: `ray${i + 1}`, k: 0.01, cap: 1, stations: [0, 0.33, 0.66, 1].map((t) => { const p = between(at, tip, t); return ring([p[0], p[1] + Math.sin(t * Math.PI) * 0.03, p[2]], thick[3] * (0.85 - 0.62 * t), 1); }) }])) : []),
+  ];
+}
+
 export function flesh(plan: Plan): Shape[] {
   const { k, muscle: m, fore, hind } = plan, bones = plan.trunk.map((r) => (r.z < hind.upper.z - 0.02 ? "pelvis" : r.z < fore.middle.z * 0.3 ? "loin" : "chest"));
   const breast = plan.trunk.at(-1)!;
@@ -219,9 +246,9 @@ export function flesh(plan: Plan): Shape[] {
     // Breast muscles between the forelegs
     { kind: "lump", mark: "trunk", at: [fore.upper.x * 0.48, breast.bottom + (breast.top - breast.bottom) * 0.3, breast.z - 0.02], size: [fore.upper.x * 0.55, (breast.top - breast.bottom) * 0.36, 0.07 * m.chest], k: k * 1.8, bone: "chest" },
     ...foreShapes(plan), ...hindShapes(plan),
-    ...footShapes(plan.foot.kind, fore.foot, fore.ankle, plan.foot.fore, "foot", k), ...footShapes(plan.foot.kind, hind.foot, hind.ankle, plan.foot.hind, "foot", k),
+    ...footShapes(plan.foot.front ?? plan.foot.kind, fore.foot, fore.ankle, plan.foot.fore, "foot", k), ...footShapes(plan.foot.kind, hind.foot, hind.ankle, plan.foot.hind, "foot", k),
     { kind: "tube", mark: "tail", stations: plan.tail, k: k * 0.9, cap: [2.5, 0.8], bone: plan.tail.map((_, i) => `tail${Math.min(4, i + 1)}`) },
-    ...headShapes(plan.head, k * 1.2),
+    ...headShapes(plan.head, k * 1.2), ...(plan.wings ? wingShapes(plan.wings, k) : []),
     ...plan.extra ?? [],
   ];
 }

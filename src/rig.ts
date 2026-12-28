@@ -47,6 +47,11 @@ export function rigOf(plan: Plan): Rig {
     put("fore", fore, forePart, ["top", "upper", "middle", "low", "ankle", "foot"], "chest");
     put("hind", hind, hindPart, ["top", "upper", "middle", "ankle", "foot"], "pelvis");
   }
+  if (plan.wings) for (const [i, s] of sides.entries()) {
+    const at = ([x, y, z]: Vec): Vec => [x * (i ? -1 : 1), y, z], { arm, rays } = plan.wings;
+    add(`wing1${s}`, "chest", at(arm[0])); add(`wing2${s}`, `wing1${s}`, at(arm[1])); add(`wing3${s}`, `wing2${s}`, at(arm[2]));
+    rays.forEach((r, n) => add(`ray${n + 1}${s}`, `wing${r.on}${s}`, at(r.at)));
+  }
   return { bones, index, plan };
 }
 
@@ -56,6 +61,7 @@ export function weigh(rig: Rig, flesh: Body, surface: Surface, smooth = 6) {
   const common = new Set(["cannon", "pastern", "foot"]), own = new Set<string>([...forePart, ...hindPart]), middle = 0;
   const resolve = (name: string, x: number, z: number) => {
     if (name === "ear") return at[`ear${x >= 0 ? "L" : "R"}`];
+    if (/^(wing|ray)/.test(name)) return at[`${name}${x >= 0 ? "L" : "R"}`];
     if (!own.has(name)) return at[name] ?? at[`tail${plan.tail.length - 1}`];
     const end = common.has(name) ? (z > middle ? "fore" : "hind") : (forePart as readonly string[]).includes(name) ? "fore" : "hind";
     return at[boneOf(end, name, x >= 0 ? "L" : "R")];

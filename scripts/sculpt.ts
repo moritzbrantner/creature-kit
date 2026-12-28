@@ -3,7 +3,7 @@ import { body, skin, type Vec } from "../src/flesh.ts";
 import { flesh, headFrame, type Plan } from "../src/quadruped.ts";
 import { clay, type Look } from "./clay.ts";
 const [name = "horse", view = "all", mm = "9"] = process.argv.slice(2);
-const file = ({ hind: "deer", zebra: "young", foal: "young", fawn: "young", calf: "young" } as Record<string, string>)[name] ?? name, plan = (await import(`../src/species/${file}.ts`))[name] as Plan;
+const file = ({ hind: "deer", zebra: "young", foal: "young", fawn: "young", calf: "young", griffin: "../creatures", dragon: "../creatures", pegasus: "../creatures" } as Record<string, string>)[name] ?? name, plan = (await import(`../src/species/${file}.ts`))[name] as Plan;
 const t0 = performance.now(), solid = body(flesh(plan), { floor: 0 }), cell = Number(mm) / 1000, h = plan.head.length;
 const { at } = headFrame(plan.head), c = at(0.5, -0.1, 0);
 const surface = skin(solid, cell, view === "body" ? [] : [{ axis: 2, from: plan.head.poll.z - 0.05, to: 9, cell: h * 0.006 }, { axis: 1, from: at(1, -0.2, 0)[1], to: 9, cell: h * 0.0075 }, { axis: 0, from: -h * 0.2, to: h * 0.2, cell: h * 0.0065 }]);

@@ -20,6 +20,16 @@ export const grooms: Record<string, Groom> = {
     { group: "mane", segments: 3, roots: mane(flesh, plan, hold, { count: 260, length: 0.075, width: 0.02, forelock: 14 }).map((r) => ({ ...r, way: [r.way[0] * 0.3, 0.8, 0.1] as Vec, droop: 0.1, lift: 0.9 })) },
     { group: "mane", segments: 6, roots: tail(flesh, plan, hold, { count: 120, width: 0.02, ground: plan.fore.low.y * 1.05 }) },
   ] },
+  zebra: { locks: ({ flesh, plan, hold }) => [
+    { group: "own", segments: 3, roots: mane(flesh, plan, hold, { count: 420, length: 0.13, width: 0.026, forelock: 18 }).map((r) => ({ ...r, way: [r.way[0] * 0.14, 1, 0.12] as Vec, droop: 0.02, lift: 0.95 })) },
+    { group: "mane", segments: 6, roots: tail(flesh, plan, hold, { count: 90, width: 0.024, ground: 0.42, from: 0.6 }) },
+  ] },
+  calf: { locks: ({ flesh, plan, surface, site, way, hold }) => [
+    { group: "own", segments: 3, roots: scatter(surface, 3600, (i) => { const s = site[i], body = soft(s) * (1 - 0.95 * step(0.35, 0.9, s.face)) * step(0.75, 0.2, s.leg); return { length: body * 0.055, density: body, lift: 0.3, droop: 0.2 }; }, way, 0.026) },
+    { group: "own", segments: 5, roots: tail(flesh, plan, hold, { count: 60, width: 0.02, ground: plan.fore.low.y * 0.9, from: 0.7 }) },
+  ] },
+  // A lion's tail ends in a tuft.
+  griffin: { locks: ({ flesh, plan, hold }) => [{ group: "mane", segments: 4, roots: tail(flesh, plan, hold, { count: 70, width: 0.035, ground: 0, from: 0.86, spread: 0.5 }).map((r) => ({ ...r, length: 0.26, droop: 0.12 })) }] },
   // The ruff of a stag hangs from the throat, and is long in winter.
   stag: {
     locks: ({ surface, site, way, season }) => [{ group: "own", segments: 4, roots: scatter(surface, 1500, (i) => { const s = site[i], ruff = s.neck * step(1.62, 1.35, s.p[1]) * soft(s); return { length: ruff * (0.06 + 0.055 * season), density: ruff ** 1.5, lift: 0.22, droop: 0.4 }; }, way, 0.03) }],

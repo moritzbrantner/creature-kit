@@ -1,24 +1,23 @@
 // From measures to files: skin, texture atlas, hair, levels of detail and skeleton of one animal, in as many coats as wanted.
 import * as THREE from "three";
 import { bleed, cover } from "../src/atlas.ts";
-import { type Coat, type Colour, grown, ink, type Look, screen, strands } from "../src/coat.ts";
+import { type Coat, type Colour, grown, ink, type Look, screen, strands, tiles } from "../src/coat.ts";
 import { eyes, iris } from "../src/eye.ts";
-import { body, type Shape, skin, type Surface, type Vec } from "../src/flesh.ts";
+import { body, type Shape, skin, type Surface, unit, type Vec } from "../src/flesh.ts";
 import type { Groom } from "../src/groom.ts";
 import { comb, locks, shells, stubble } from "../src/hair.ts";
-import { clamp, hash, noise } from "../src/noise.ts";
+import { clamp, hash, noise, step } from "../src/noise.ts";
 import { canvasCell, grow, Nearby } from "../src/pattern.ts";
 import { flesh, headFrame, type Plan } from "../src/quadruped.ts";
 import { type Rig, rigOf, skeletonOf, weigh } from "../src/rig.ts";
 import { blank, channels, layOf, siter, survey, surveyor } from "../src/site.ts";
 import type { Style } from "../src/styles.ts";
+import { feathers, plumage, veins, web } from "../src/wing.ts";
 import { hollow, largest, picture, thin, unwrap } from "./mesh.ts";
 
 export type Order = {
   name: string; plan: Plan; shapes?: Shape[]; rig?: Rig; style: Style; size: number; /** Triangles of each level. */ levels: number[];
   coats: { key: string; coat: Coat; look?: Look; groom?: Groom }[];
-  /** Parts that are made as meshes of their own, such as wings. */
-  more?: (rig: Rig) => { name: string; surface: Surface & { uv: Float32Array; colour?: Float32Array }; joints: Uint8Array; weights: Float32Array; material: string }[];
 };
 type Part = { position: Float32Array; normal: Float32Array; uv: Float32Array; index: Uint32Array; colour?: Float32Array };
 export type Made = { key: string; levels: THREE.Group[]; rig: Rig; triangles: number[] };
@@ -65,7 +64,7 @@ export async function animal(order: Order, say: (text: string) => void): Promise
     const way: Vec = [mix(lays, 0), mix(lays, 1), mix(lays, 2)], d = way[0] * q[0] + way[1] * q[1] + way[2] * q[2];
     way[0] -= q[0] * d; way[1] -= q[1] * d; way[2] -= q[2] * d; l = Math.hypot(...way) || 1; way[0] /= l; way[1] /= l; way[2] /= l;
     const side: Vec = [q[1] * way[2] - q[2] * way[1], q[2] * way[0] - q[0] * way[2], q[0] * way[1] - q[1] * way[0]], shade = ao[i] * a + ao[j] * b + ao[k] * c, f: Vec = [...q];
-    let rough = 0.7, metal = 0, lit = 0.55 + 0.45 * shade;
+    let rough = 0.7, metal = 0, tiling = 0, gloss = 0, lit = 0.55 + 0.45 * shade;
     if (style.finish) {
       const here = site(p, q, ch, shade, 0.5, 0);
       // A finish is a height above the skin. Its slope turns the normal.
@@ -75,16 +74,26 @@ export async function animal(order: Order, say: (text: string) => void): Promise
       for (const job of jobs) for (let x = 0; x < 3; x++) job.colour[o * 3 + x] = screen(made.colour[x] * lit);
       if (glow) for (let x = 0; x < 3; x++) glow[o * 3 + x] = screen(made.glow?.[x] ?? 0);
     } else {
-      const hair = (1 - ch.horn) * (1 - ch.bare) * (1 - ch.dark) * (1 - ch.plate), s0 = strands(p, way, wide), e = wide * 0.5, s1 = strands([p[0] + side[0] * e, p[1] + side[1] * e, p[2] + side[2] * e], way, wide), bump = (s1 - s0) * 1.05 * hair * (1 - ch.face * 0.4);
-      for (let x = 0; x < 3; x++) f[x] -= side[x] * bump;
+      const hair = (1 - ch.horn) * (1 - ch.bare) * (1 - ch.dark) * (1 - ch.plate), e = wide * 0.5, tile = jobs[0].coat.cover?.(site(p, q, ch, shade)), at = (p: Vec) => tiles(p, way, q, tile!.size, tile!.long);
+      let s0 = 0.5, luck = 0.5;
+      if (tile) {
+        const t0 = at(p), r = tile.size * 0.07, tx = at([p[0] + side[0] * r, p[1] + side[1] * r, p[2] + side[2] * r]), ty = at([p[0] + way[0] * r, p[1] + way[1] * r, p[2] + way[2] * r]), deep = tile.kind === "scales" ? 3.4 : 1.5, on = 1 - ch.horn;
+        const barb = tile.kind === "feathers" ? strands(p, unit([way[0] + side[0] * Math.sign(t0.shaft - 0.5) * 0.4, way[1] + side[1] * 0.4, way[2] + side[2] * 0.4]), wide, 3) - 0.5 : 0;
+        for (let x = 0; x < 3; x++) f[x] -= ((clamp((tx.height - t0.height) / 0.07, -3, 3) * side[x] + clamp((ty.height - t0.height) / 0.07, -3, 3) * way[x]) * deep * 0.16 + barb * 0.25 * side[x]) * on;
+        s0 = clamp(t0.height + barb * 0.35 + (tile.kind === "feathers" ? t0.shaft * 0.12 : 0)); luck = t0.luck; tiling = on; gloss = tile.kind === "scales" ? 0.26 : 0.06;
+      } else {
+        s0 = strands(p, way, wide);
+        const bump = (strands([p[0] + side[0] * e, p[1] + side[1] * e, p[2] + side[2] * e], way, wide) - s0) * 1.05 * hair * (1 - ch.face * 0.4);
+        for (let x = 0; x < 3; x++) f[x] -= side[x] * bump;
+      }
       if (hair < 0.9) {
         const g = H * 0.0035, pore = (x: number, y: number, z: number) => noise(x / g, y / g, z / g, 3), h0 = pore(...p), r = H * 0.0012;
         const grain = ch.horn > 0.5 ? [noise(p[0] * 420, p[1] * 60, p[2] * 420, 8), 0] : [pore(p[0] + side[0] * r, p[1] + side[1] * r, p[2] + side[2] * r) - h0, pore(p[0] + way[0] * r, p[1] + way[1] * r, p[2] + way[2] * r) - h0], amount = ch.horn > 0.5 ? 0.07 : 0.3 * Math.max(ch.bare, ch.plate);
         for (let x = 0; x < 3; x++) f[x] -= (grain[0] * side[x] + grain[1] * way[x]) * amount;
       }
-      const root = 0.84 + 0.16 * s0 * hair + 0.08 * (1 - hair);
-      for (const job of jobs) { const rgb = job.coat.paint(site(p, q, ch, shade, s0, markAt(job.grownOn, p)), job.look); for (let x = 0; x < 3; x++) job.colour[o * 3 + x] = screen(rgb[x] * root * lit); }
-      rough = clamp(0.72 - (s0 - 0.5) * 0.16 - ch.bare * 0.3 - ch.dark * 0.25 - ch.horn * 0.22 + (plan.foot.kind === "hoof" ? -0.12 : 0.06), 0.25);
+      const root = tiling ? 1 - tiling * 0.55 * (1 - step(0.02, 0.42, s0)) : 0.84 + 0.16 * s0 * hair + 0.08 * (1 - hair);
+      for (const job of jobs) { const here = site(p, q, ch, shade, s0, markAt(job.grownOn, p)); here.tile = luck; const rgb = job.coat.paint(here, job.look); for (let x = 0; x < 3; x++) job.colour[o * 3 + x] = screen(rgb[x] * root * lit); }
+      rough = clamp(0.72 - (s0 - 0.5) * 0.16 - ch.bare * 0.3 - ch.dark * 0.25 - ch.horn * 0.22 + (plan.foot.kind === "hoof" ? -0.12 : 0.06) - gloss * (0.4 + 0.6 * s0), 0.25);
     }
     // Into the frame of the texture.
     const e1: Vec = [P[j * 3] - P[i * 3], P[j * 3 + 1] - P[i * 3 + 1], P[j * 3 + 2] - P[i * 3 + 2]], e2: Vec = [P[k * 3] - P[i * 3], P[k * 3 + 1] - P[i * 3 + 1], P[k * 3 + 2] - P[i * 3 + 2]];
@@ -108,6 +117,8 @@ export async function animal(order: Order, say: (text: string) => void): Promise
   const ball = eyes(plan), m0 = ball.position.length / 3, headOnly = { joints: new Uint8Array(m0 * 4), weights: new Float32Array(m0 * 4) }; for (let i = 0; i < m0; i++) { headOnly.joints[i * 4] = rig.index.head; headOnly.weights[i * 4] = 1; }
   const gather = (from: ArrayLike<number>) => { const joints = new Uint8Array(from.length * 4), weights = new Float32Array(from.length * 4); for (let i = 0; i < from.length; i++) { joints.set(hold.joints.subarray(from[i] * 4, from[i] * 4 + 4), i * 4); weights.set(hold.weights.subarray(from[i] * 4, from[i] * 4 + 4), i * 4); } return { joints, weights }; };
   const lockMap = await picture(locks(512, 4), 512, 512, "cut"), furMap = await picture(stubble(256), 256, 256, "cut"), finder = new Nearby(P0, H * 0.03);
+  const featherStuff = plan.wings?.kind === "feather" ? new THREE.MeshStandardMaterial({ name: "feathers", map: await picture(feathers(512), 512, 512, "cut"), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.62, metalness: 0, vertexColors: true }) : undefined;
+  const webStuff = plan.wings?.kind === "web" ? new THREE.MeshStandardMaterial({ name: "web", map: await picture(veins(1024), 1024, 1024, "color"), side: THREE.DoubleSide, roughness: 0.5, metalness: 0, vertexColors: true }) : undefined;
   const held = (p: Vec) => { finder.find(p[0], p[1], p[2], id3, w3); return id3[0]; };
   const out: Made[] = [];
   for (const job of jobs) {
@@ -138,7 +149,12 @@ export async function animal(order: Order, say: (text: string) => void): Promise
         const coat = shells({ ...base, uv: base.uv! }, (i) => fur(sites[from[i]], job.look.season), (i) => way(from[i]), (i) => tint(from[i]), level ? 5 : 9, area / LOCK);
         add(coat, gather(Array.from(coat.hold, (i) => from[i])), furStuff, "fur");
       }
-      for (const part of order.more?.(rig) ?? []) add({ ...part.surface }, part, style.other?.(part.material) ?? stuff(part.material), part.name);
+      const wings = plan.wings;
+      if (wings) {
+        const detail = [1, 0.5, 0.2, 0.1][level] ?? 0.1, coat = job.coat, shade = coat.wing ?? (() => maneInk);
+        const made = wings.kind === "feather" ? plumage(rig, wings, (row, u, out, luck) => shade(row, u, out, luck), { detail }) : web(rig, plan, (across, along) => shade(0, along, across, noise(across * 14, along * 9, 1.5) * 0.5 + 0.5), { detail });
+        add(made.surface, { joints: made.bones, weights: made.weights }, wings.kind === "feather" ? featherStuff! : webStuff!, "wings");
+      }
       levels.push(root);
     }
     out.push({ key: job.key, rig, levels, triangles: levels.map((l) => { let sum = 0; l.traverse((x) => { if (x instanceof THREE.Mesh) sum += x.geometry.index!.count / 3; }); return sum; }) });
@@ -146,9 +162,6 @@ export async function animal(order: Order, say: (text: string) => void): Promise
   }
   return out;
 }
-const others = new Map<string, THREE.Material>();
-/** Materials of parts that are not skin, by name. */
-export const stuff = (name: string, make?: () => THREE.Material) => { let m = others.get(name); if (!m) { m = make?.() ?? new THREE.MeshStandardMaterial({ name, roughness: 0.8 }); others.set(name, m); } return m; };
 const luck = (i: number, seed: number) => hash(i, seed, 3, 11);
 /** Metres that the whole texture spans. */
 function extent({ position: p, uv, index }: Part) {

@@ -3,6 +3,7 @@ import * as THREE from "three";
 import type { Vec } from "./flesh.ts";
 import { blend, froude, type GaitName, gaits, mixAt, type Track } from "./gait.ts";
 import { headFrame, type LegPlan } from "./quadruped.ts";
+import { carryWings } from "./wing.ts";
 import { boneOf, legs, type Leg, type Rig, type Side, sides } from "./rig.ts";
 
 const V = (a: Vec | { x: number; y: number; z: number }) => (Array.isArray(a) ? new THREE.Vector3(...a) : new THREE.Vector3(a.x, a.y, a.z));
@@ -23,6 +24,8 @@ export type Mood = {
   /** Degrees: the head turned to its left, and raised. */
   look?: number; raise?: number;
   ears?: number; tail?: number; jaw?: number; breath?: number;
+  /** Wings: 0 folded on the back, 1 spread, and how far they beat, in degrees. */
+  wings?: number; beat?: number;
 };
 
 /** Turns one direction and its lateral axis onto another pair. */
@@ -43,7 +46,7 @@ export class Walker {
     const limb = (leg: LegPlan, side: Side, fore: boolean): Limb => {
       const m = side === "L" ? 1 : -1, j = (fore ? [leg.upper, leg.middle, leg.low, leg.ankle, leg.foot] : [leg.top, leg.upper, leg.middle, leg.ankle, leg.foot]).map((q) => new THREE.Vector3(q.x * m, q.y, q.z));
       const link = [1, 2, 3].map((i) => j[i].clone().sub(j[i - 1])), size = fore ? plan.foot.fore : plan.foot.hind;
-      const front = plan.foot.kind === "paw" ? 0.5 : plan.foot.kind === "hoof" ? 0.56 : 0.5;
+      const kind = (fore && plan.foot.front) || plan.foot.kind, front = kind === "hoof" ? 0.56 : 0.5;
       return { joints: j, lengths: link.map((l) => l.length()), angles: link.map(lean), toe: new THREE.Vector3(leg.foot.x * m, 0, leg.foot.z + size[1] * front), ...(fore ? { blade: this.at[rig.index[boneOf("fore", "scapula", side)]] } : {}) };
     };
     this.limbs = { foreL: limb(plan.fore, "L", true), foreR: limb(plan.fore, "R", true), hindL: limb(plan.hind, "L", false), hindR: limb(plan.hind, "R", false) };
@@ -126,7 +129,7 @@ export class Walker {
       const footQ = new THREE.Quaternion().setFromAxisAngle(Y, f.heading).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.atan(rise) + f.pitch * RAD, 0, Math.atan(tilt), "ZXY")));
       const foot = limb.joints[4].clone().sub(limb.toe).applyQuaternion(footQ).add(f.tip);
       // The fetlock sinks under load and folds in the air.
-      const paw = rig.plan.foot.kind === "paw", sink = -(paw ? 5 : 11) * f.load * (0.5 + 0.5 * moving) - f.fold * (paw ? 0.15 : 0.22) - f.pitch * 0.35;
+      const kind = (fore && rig.plan.foot.front) || rig.plan.foot.kind, paw = kind === "paw" || kind === "talon", sink = -(paw ? 5 : 11) * f.load * (0.5 + 0.5 * moving) - f.fold * (paw ? 0.15 : 0.22) - f.pitch * 0.35;
       const pasternQ = footQ.clone().multiply(new THREE.Quaternion().setFromAxisAngle(X, sink * RAD));
       const ankle = limb.joints[3].clone().sub(limb.joints[4]).applyQuaternion(pasternQ).add(foot);
       let top = limb.joints[0].clone().sub(parentAt).applyQuaternion(pq).add(pp), bladeQ: THREE.Quaternion | undefined;
@@ -170,6 +173,7 @@ export class Walker {
     }
     waist.add(new THREE.Vector3(0, -down, 0).applyQuaternion(body.clone().invert()));
     this.carry(turns, set, { mood, track, time, turn, moving, mix, slope, rock, arch, curve, waist, root, body, ground });
+    carryWings(rig, clamp(mood.wings ?? 0), mood.beat ?? 0, turns);
     turns[0].copy(body);
     return { turns, root, waist };
   }

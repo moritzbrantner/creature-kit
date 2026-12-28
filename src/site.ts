@@ -48,6 +48,7 @@ export type Site = Record<Channel, number> & {
   /** Along and up the head in head lengths. */ s: number; u: number;
   /** 0 to 1: how hollow the place is, how light the strand of hair here. */ ao: number; strand: number;
   /** 1 on the rump around the tail. */ rump: number; /** 1 on the midline of the back */ spine: number; /** 1 on the tail */ tail: number; /** 1 along the crest of the neck */ neck: number;
+  /** 1 on head, neck and shoulders, 0 behind the ribs. */ front: number; /** A number of its own for every scale and feather. */ tile: number;
   /** The grown pattern, if the coat has one. */ mark: number;
 };
 export function siter(plan: Plan) {
@@ -57,7 +58,7 @@ export function siter(plan: Plan) {
     const [x, y, z] = p, [lo, hi] = ring(z), fore = z > 0, q: Vec = [0, y - o[1], z - o[2]];
     const s = (q[1] * f.along[1] + q[2] * f.along[2]) / L, u = (q[1] * f.up[1] + q[2] * f.up[2]) / L / (plan.head.fat ?? 1);
     return {
-      ...c, p, n, ao, strand, mark, s, u, fore,
+      ...c, p, n, ao, strand, mark, s, u, fore, tile: 0.5, front: step(plan.fore.middle.z - 0.75 * (plan.fore.top.z - plan.hind.top.z) * 0.5, plan.fore.top.z, z),
       back: clamp(((y - lo) / (hi - lo)) * 0.8 + 0.1 + n[1] * 0.22), leg: clamp(((fore ? elbow : knee) - y) / (fore ? elbow : knee)) * (y < lo + 0.02 * top ? 1 : step(0.05, 0.4, Math.abs(x) / (plan.fore.low.x * 2))),
       rump: step(0.24 * top, 0.12 * top, Math.hypot(x * 0.9, y - t0[1] + 0.1 * top, (z - t0[2]) * 1.6)) , spine: step(0.035 * top, 0.006 * top, Math.abs(x)) * step(0.55, 0.85, n[1]) * (1 - c.face),
       tail: step(t0[2] - 0.02 * top, t0[2] - 0.07 * top, z) * step(0.09 * top, 0.05 * top, Math.abs(x)) * step(t1[1] - 0.1 * top, t1[1], y), neck: step(plan.neck[0].at[2], plan.neck[1].at[2], z) * (1 - c.face),
