@@ -3,8 +3,8 @@ import { deflateSync } from "node:zlib";
 import type { Surface, Vec } from "../src/flesh.ts";
 
 export function png(rgb: Uint8Array, w: number, h: number) {
-  const raw = new Uint8Array((w * 3 + 1) * h);
-  for (let y = 0; y < h; y++) raw.set(rgb.subarray(y * w * 3, (y + 1) * w * 3), y * (w * 3 + 1) + 1);
+  const n = rgb.length / w / h, raw = new Uint8Array((w * n + 1) * h);
+  for (let y = 0; y < h; y++) raw.set(rgb.subarray(y * w * n, (y + 1) * w * n), y * (w * n + 1) + 1);
   const chunk = (name: string, data: Uint8Array) => {
     const out = new Uint8Array(data.length + 12), view = new DataView(out.buffer);
     view.setUint32(0, data.length); out.set(new TextEncoder().encode(name), 4); out.set(data, 8);
@@ -12,7 +12,7 @@ export function png(rgb: Uint8Array, w: number, h: number) {
     return out;
   };
   const head = new Uint8Array(13), v = new DataView(head.buffer);
-  v.setUint32(0, w); v.setUint32(4, h); head.set([8, 2, 0, 0, 0], 8);
+  v.setUint32(0, w); v.setUint32(4, h); head.set([8, n === 4 ? 6 : 2, 0, 0, 0], 8);
   return Buffer.concat([Uint8Array.of(137, 80, 78, 71, 13, 10, 26, 10), chunk("IHDR", head), chunk("IDAT", deflateSync(raw, { level: 4 })), chunk("IEND", new Uint8Array())]);
 }
 export type Look = { yaw: number; pitch: number; at: Vec; span: number };

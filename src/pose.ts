@@ -1,8 +1,9 @@
 // From a track to a pose: the body rides over the ground, and every leg is worked out backwards from its print.
 import * as THREE from "three";
 import type { Vec } from "./flesh.ts";
-import { blend, froude, mixAt, type Track } from "./gait.ts";
+import { blend, froude, type GaitName, gaits, mixAt, type Track } from "./gait.ts";
 import { headFrame, type LegPlan } from "./quadruped.ts";
+import { carryWings } from "./wing.ts";
 import { boneOf, legs, type Leg, type Rig, type Side, sides } from "./rig.ts";
 
 const V = (a: Vec | { x: number; y: number; z: number }) => (Array.isArray(a) ? new THREE.Vector3(...a) : new THREE.Vector3(a.x, a.y, a.z));
@@ -23,6 +24,8 @@ export type Mood = {
   /** Degrees: the head turned to its left, and raised. */
   look?: number; raise?: number;
   ears?: number; tail?: number; jaw?: number; breath?: number;
+  /** Wings: 0 folded on the back, 1 spread, and how far they beat, in degrees. */
+  wings?: number; beat?: number;
 };
 
 /** Turns one direction and its lateral axis onto another pair. */
@@ -43,7 +46,7 @@ export class Walker {
     const limb = (leg: LegPlan, side: Side, fore: boolean): Limb => {
       const m = side === "L" ? 1 : -1, j = (fore ? [leg.upper, leg.middle, leg.low, leg.ankle, leg.foot] : [leg.top, leg.upper, leg.middle, leg.ankle, leg.foot]).map((q) => new THREE.Vector3(q.x * m, q.y, q.z));
       const link = [1, 2, 3].map((i) => j[i].clone().sub(j[i - 1])), size = fore ? plan.foot.fore : plan.foot.hind;
-      const front = plan.foot.kind === "paw" ? 0.5 : plan.foot.kind === "hoof" ? 0.56 : 0.5;
+      const kind = (fore && plan.foot.front) || plan.foot.kind, front = kind === "hoof" ? 0.56 : 0.5;
       return { joints: j, lengths: link.map((l) => l.length()), angles: link.map(lean), toe: new THREE.Vector3(leg.foot.x * m, 0, leg.foot.z + size[1] * front), ...(fore ? { blade: this.at[rig.index[boneOf("fore", "scapula", side)]] } : {}) };
     };
     this.limbs = { foreL: limb(plan.fore, "L", true), foreR: limb(plan.fore, "R", true), hindL: limb(plan.hind, "L", false), hindR: limb(plan.hind, "R", false) };
@@ -78,18 +81,18 @@ export class Walker {
     return { tip: p, pitch, planted: false, share: u, fold: flex * gait.fold, heading: here.heading + (there.heading - here.heading) * ease(u), load: 0 };
   }
 
-  pose(track: Track, time: number, options: { ground?: Ground; mood?: Mood } = {}): Pose {
-    const { rig } = this, { ground = flat, mood = {} } = options, { index } = rig;
+  pose(track: Track, time: number, options: { ground?: Ground; /** What the lips reach for, if it is not the ground: water. */ lips?: Ground; mood?: Mood; /** Time for what does not follow the steps: breath, ears, the swing of the tail. */ clock?: number } = {}): Pose {
+    const { rig } = this, { ground = flat, mood = {}, clock = time, lips = ground } = options, { index } = rig;
     const place = track.body(time), v = track.speed(time), turn = track.turn(time), mix = mixAt(v, track.hip), gait = blend(mix), moving = ease(v / (0.25 * Math.sqrt(9.81 * this.hip)));
     const feet = Object.fromEntries(legs.map((leg) => [leg, this.foot(leg, track, time, ground)])) as Record<Leg, ReturnType<Walker["foot"]>>;
     const heading = place.heading, forward = new THREE.Vector3(Math.sin(heading), 0, Math.cos(heading)), left = new THREE.Vector3(Math.cos(heading), 0, -Math.sin(heading));
     // The body follows the ground as if through soft springs: an average under each pair of legs over a third of a stride.
     const run = 0.32 * this.hip, under = (z: number) => { let sum = 0; for (const [k, w] of [[-1, 0.25], [0, 0.5], [1, 0.25]]) sum += w * ground(place.x + forward.x * (z + k * run), place.z + forward.z * (z + k * run)); return sum; };
     const zf = this.limbs.foreL.joints[4].z, zh = this.limbs.hindL.joints[4].z, hf = under(zf), hh = under(zh), slope = Math.atan2(hf - hh, zf - zh);
-    const beat = TAU * (turn * gait.beats - gait.beat * gait.beats), bob = gait.bounce * this.hip * Math.cos(beat) * moving;
-    const rock = gait.rock * RAD * Math.sin(TAU * (turn - 0.02)) * moving * (mix.canter + mix.gallop + 0.4 * mix.walk);
+    const ride = turn - 0.2 * (mix.canter + mix.gallop), bob = Object.entries(gaits).reduce((sum, [name, g]) => sum + mix[name as GaitName] * g.bounce * Math.cos(TAU * g.beats * (turn - g.beat)), 0) * this.hip * moving;
+    const rock = gait.rock * RAD * Math.sin(TAU * (ride - 0.02)) * moving * (mix.canter + mix.gallop + 0.4 * mix.walk);
     const sway = Math.sin(TAU * (turn - 0.06)) * 0.012 * this.hip * mix.walk * moving, roll = Math.sin(TAU * (turn - 0.1)) * 1.6 * RAD * mix.walk * moving;
-    const breath = Math.sin(TAU * time * (mood.breath ?? 0.24)) * (1 - moving);
+    const breath = Math.sin(TAU * clock * (mood.breath ?? 0.24)) * (1 - moving);
     const crouch = (0.012 + 0.03 * moving * (1 - mix.walk) + 0.014 * mix.walk * moving) * this.hip;
     const turns = rig.bones.map(() => new THREE.Quaternion());
     const yaw = new THREE.Quaternion().setFromAxisAngle(Y, heading), body = yaw.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-slope * 0.85 - rock, 0, roll, "YXZ")));
@@ -98,7 +101,7 @@ export class Walker {
     waist.y += bob - crouch + breath * 0.0015 * this.hip;
     waist.x += sway;
     // Spine: the back arches and stretches in the fast gaits and swings with the hind legs in a walk.
-    const arch = (mix.canter * 5 + mix.gallop * 10) * RAD * Math.sin(TAU * (turn + 0.08)) * moving, swing = Math.sin(TAU * (turn - 0.02)) * 2.2 * RAD * mix.walk * moving;
+    const arch = (mix.canter * 5 + mix.gallop * 10) * RAD * Math.sin(TAU * (ride + 0.08)) * moving, swing = Math.sin(TAU * (turn - 0.02)) * 2.2 * RAD * mix.walk * moving;
     // The way ahead bends the neck and back into a turn.
     const ahead = track.place(track.distance(time) + this.hip * 0.9).heading, behind = track.place(track.distance(time) - this.hip * 0.5).heading, curve = clamp(Math.atan2(Math.sin(ahead - behind), Math.cos(ahead - behind)), -1, 1);
     const set = (name: string, x: number, y = 0, z = 0) => { const i = index[name]; if (i !== undefined) turns[i].setFromEuler(new THREE.Euler(x, y, z, "YXZ")); };
@@ -126,7 +129,7 @@ export class Walker {
       const footQ = new THREE.Quaternion().setFromAxisAngle(Y, f.heading).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.atan(rise) + f.pitch * RAD, 0, Math.atan(tilt), "ZXY")));
       const foot = limb.joints[4].clone().sub(limb.toe).applyQuaternion(footQ).add(f.tip);
       // The fetlock sinks under load and folds in the air.
-      const paw = rig.plan.foot.kind === "paw", sink = -(paw ? 5 : 11) * f.load * (0.5 + 0.5 * moving) - f.fold * (paw ? 0.15 : 0.22) - f.pitch * 0.35;
+      const kind = (fore && rig.plan.foot.front) || rig.plan.foot.kind, paw = kind === "paw" || kind === "talon", sink = -(paw ? 5 : 11) * f.load * (0.5 + 0.5 * moving) - f.fold * (paw ? 0.15 : 0.22) - f.pitch * 0.35;
       const pasternQ = footQ.clone().multiply(new THREE.Quaternion().setFromAxisAngle(X, sink * RAD));
       const ankle = limb.joints[3].clone().sub(limb.joints[4]).applyQuaternion(pasternQ).add(foot);
       let top = limb.joints[0].clone().sub(parentAt).applyQuaternion(pq).add(pp), bladeQ: THREE.Quaternion | undefined;
@@ -139,17 +142,24 @@ export class Walker {
       return { leg, fore, side, limb, f, end, pq, footQ, pasternQ, foot, ankle, top, bladeQ } as const;
     });
     let parts = plans();
-    for (let turnn = 0; turnn < 2; turnn++) {
+    // A leg that is almost straight would snap over a hair's breadth, so it never quite gets there: near its full length it
+    // gives way more and more slowly. A foot in the air then hangs back a little. A foot on the ground must stay, so the
+    // body comes down to it, and that begins before the foot lands and ends after it has left.
+    const limits = parts.map(({ limb, f, fore }) => this.span(limb, this.straight(limb), fore ? f.fold : 0, !fore) * 0.995);
+    const soft = (d: number, i: number) => { const m = limits[i], from = m * 0.94, room = m - from; return d < from ? d : from + room * (1 - Math.exp((from - d) / room)); };
+    const hard = (d: number, i: number) => { const m = limits[i], room = m * 0.004; return d < m ? d : m + room * (1 - Math.exp((m - d) / room)); };
+    const firm = parts.map(({ f }) => (f.planted ? 1 : Math.max(ease((f.share - 0.6) / 0.4), ease((0.3 - f.share) / 0.3)))), wish = parts.map(({ ankle, top }, i) => soft(ankle.distanceTo(top), i));
+    for (let round = 0; round < 6; round++) {
       let need = 0;
-      for (const { limb, ankle, top, f } of parts) {
-        const most = limb.lengths[0] + limb.lengths[1] + limb.lengths[2], straightest = this.span(limb, -1, 0, !limb.blade), d = ankle.distanceTo(top);
-        if (f.planted) need = Math.max(need, (d - Math.min(most * 0.997, straightest)) * 1.05);
-      }
-      if (need <= 1e-5) break;
+      parts.forEach(({ ankle, top }, i) => {
+        const r = ankle.clone().sub(top), flatway = r.x * r.x + r.z * r.z, want = wish[i];
+        if (r.length() > want) need = Math.max(need, firm[i] * (-r.y - Math.sqrt(Math.max(want * want - flatway, (0.4 * want) ** 2))));
+      });
+      if (need <= 1e-6) break;
       down += need; wQ.clear(); wP.clear(); parts = plans();
     }
-    for (const { fore, side, limb, f, end, pq, footQ, pasternQ, ankle, top, bladeQ } of parts) {
-      const reach = ankle.clone().sub(top), wide = left.clone().applyQuaternion(new THREE.Quaternion().setFromAxisAngle(forward, roll)), angles = this.bend(limb, reach.length(), fore ? f.fold : 0, !fore);
+    for (const [i, { fore, side, limb, f, end, pq, footQ, pasternQ, ankle, top, bladeQ }] of parts.entries()) {
+      const reach = ankle.clone().sub(top), far = reach.length(), long = hard(far, i) * firm[i] + soft(far, i) * (1 - firm[i]), wide = left.clone().applyQuaternion(new THREE.Quaternion().setFromAxisAngle(forward, roll)), angles = this.bend(limb, long, fore ? f.fold : 0, !fore);
       const d = reach.clone().normalize(), n = wide.addScaledVector(d, -wide.dot(d)).normalize(), front = new THREE.Vector3().crossVectors(n, d).negate();
       // In this plane `d` is the line from the first joint to the ankle and `front` points ahead of it.
       const world = angles.map((a) => d.clone().multiplyScalar(Math.cos(a)).addScaledVector(front, Math.sin(a)));
@@ -157,12 +167,13 @@ export class Walker {
       let before = pq;
       const put = (part: string, q: THREE.Quaternion) => { turns[index[boneOf(end as "fore", part, side)]].copy(before.clone().invert().multiply(q)); before = q; };
       if (bladeQ) put("scapula", bladeQ);
-      names.forEach((part, i) => put(part, aim(limb.joints[i + 1].clone().sub(limb.joints[i]), X, world[i], n)));
+      names.forEach((part, n1) => put(part, aim(limb.joints[n1 + 1].clone().sub(limb.joints[n1]), X, world[n1], n)));
       put("pastern", pasternQ);
       put("foot", footQ);
     }
-    waist.y -= down / Math.max(0.5, Math.cos(slope));
-    this.carry(turns, set, { mood, track, time, turn, moving, mix, slope, rock, arch, curve, waist, root, body, ground });
+    waist.add(new THREE.Vector3(0, -down, 0).applyQuaternion(body.clone().invert()));
+    this.carry(turns, set, { mood, track, time: clock, turn, moving, mix, slope, rock, arch, curve, waist, root, body, ground: lips });
+    carryWings(rig, clamp(mood.wings ?? 0), mood.beat ?? 0, turns);
     turns[0].copy(body);
     return { turns, root, waist };
   }
@@ -176,10 +187,10 @@ export class Walker {
     if (out) { const line = Math.atan2(z, y); out.push(a - line, second - line, third - line); }
     return Math.hypot(z, y);
   }
+  private straight(limb: Limb) { return Math.abs(limb.angles[1] - limb.angles[0]) * -0.96; }
   /** Bends the leg until it is as long as the way to the ankle. */
   private bend(limb: Limb, distance: number, fold: number, hind: boolean) {
-    const open = Math.abs(limb.angles[1] - limb.angles[0]);
-    let low = -open * 0.96, high = 2.4 - open;
+    let low = this.straight(limb), high = 2.4 - Math.abs(limb.angles[1] - limb.angles[0]);
     for (let i = 0; i < 30; i++) { const mid = (low + high) / 2; if (this.span(limb, mid, fold, hind) > distance) low = mid; else high = mid; }
     const out: number[] = [];
     this.span(limb, (low + high) / 2, fold, hind, out);
@@ -189,7 +200,7 @@ export class Walker {
   /** Neck, head, ears, jaw and tail. */
   private carry(turns: THREE.Quaternion[], set: (n: string, x: number, y?: number, z?: number) => void, o: { mood: Mood; track: Track; time: number; turn: number; moving: number; mix: Record<string, number>; slope: number; rock: number; arch: number; curve: number; waist: THREE.Vector3; root: THREE.Vector3; body: THREE.Quaternion; ground: Ground }) {
     const { mood, turn, moving, mix, time, curve } = o, { index, plan } = this.rig, graze = mood.graze ?? 0;
-    const nod = (Math.sin(TAU * (turn * 2 - 0.2)) * 3 * mix.walk + Math.sin(TAU * (turn - 0.15)) * 6 * (mix.canter + mix.gallop)) * RAD * moving;
+    const nod = (Math.sin(TAU * (turn * 2 - 0.2)) * 3 * mix.walk + Math.sin(TAU * (turn - 0.35)) * 6 * (mix.canter + mix.gallop)) * RAD * moving;
     const stretch = (mix.gallop * 16 + mix.canter * 6 + mix.trot * -3) * RAD * moving, steady = o.rock + o.arch * 0.6;
     const look = (mood.look ?? 0) * RAD, raise = (mood.raise ?? 0) * RAD, yaw = look + curve * 0.5;
     const low = (bend: number) => {
@@ -220,6 +231,8 @@ export class Walker {
     }
     const count = plan.tail.length - 1, wag = (mood.tail ?? 1) * RAD;
     for (let i = 1; i <= count; i++) set(`tail${i}`, (-(mix.canter * 9 + mix.gallop * 13 + mix.trot * 5) * moving * RAD) / Math.max(1, i * 0.8) , Math.sin(TAU * (time * 0.42 - i * 0.09)) * 5 * wag * (1 - moving * 0.4) + Math.sin(TAU * (turn - i * 0.08)) * 3 * RAD * moving, 0);
+    // Hair trails behind what carries it.
+    if (plan.switch) for (const i of [1, 2]) set(`switch${i}`, -(mix.canter * 10 + mix.gallop * 16 + mix.trot * 5 + mix.walk * 1.5) * moving * RAD, Math.sin(TAU * (time * 0.42 - (count + i) * 0.11)) * 5 * wag * (1 - moving * 0.4) + Math.sin(TAU * (turn - (count + i) * 0.1)) * 3 * RAD * moving, 0);
   }
 }
 

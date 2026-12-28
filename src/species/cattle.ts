@@ -40,5 +40,6 @@ export const cattle: Plan = {
   },
   foot: { kind: "cloven", fore: [0.07, 0.14, 0.078], hind: [0.066, 0.135, 0.075] },
   tail: [{ at: [0, 1.31, -0.8], side: 0.045, up: 0.04, down: 0.045 }, { at: [0, 1.24, -0.915], side: 0.03, up: 0.028, down: 0.03 }, { at: [0, 0.98, -0.95], side: 0.021, up: 0.021, down: 0.021 }, { at: [0, 0.68, -0.945], side: 0.017, up: 0.017, down: 0.017 }, { at: [0, 0.52, -0.94], side: 0.013, up: 0.013, down: 0.013 }],
+  switch: 0.24,
   muscle: { shoulder: 1.1, triceps: 1.1, rump: 1.05, thigh: 1, gaskin: 0.9, chest: 1 },
 };

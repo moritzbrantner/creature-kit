@@ -55,5 +55,6 @@ export const horse: Plan = {
   tail: [
     { at: [0, 1.42, -0.8], side: 0.045, up: 0.04, down: 0.045 }, { at: [0, 1.385, -0.9], side: 0.034, up: 0.032, down: 0.035 }, { at: [0, 1.27, -0.965], side: 0.026, up: 0.025, down: 0.027 }, { at: [0, 1.12, -0.985], side: 0.016, up: 0.016, down: 0.017 },
   ],
+  switch: 0.22,
   muscle: { shoulder: 1, triceps: 1, rump: 1, thigh: 1, gaskin: 1, chest: 1 },
 };

@@ -35,6 +35,8 @@ export function rigOf(plan: Plan): Rig {
   add("jaw", "head", f.at(0.2, -0.14, 0));
   for (const [i, s] of sides.entries()) add(`ear${s}`, "head", (([x, y, z]) => [x * (i ? -1 : 1), y, z] as Vec)(f.at(head.ear.s, head.ear.up, head.ear.side)));
   tail.forEach((t, i) => { if (i < tail.length - 1) add(`tail${i + 1}`, i ? `tail${i}` : "pelvis", t.at); });
+  // The hair of a long tail
+  if (plan.switch) { add("switch1", `tail${tail.length - 1}`, tail.at(-1)!.at); add("switch2", "switch1", [0, (tail.at(-1)!.at[1] + plan.switch) / 2, tail.at(-1)!.at[2] - 0.02]); }
   for (const [i, s] of sides.entries()) {
     const put = (end: "fore" | "hind", leg: LegPlan, parts: readonly string[], joints: (keyof LegPlan)[], from: string) => parts.forEach((part, n) => {
       const j = leg[joints[n]] as { x: number; y: number; z: number };
@@ -45,6 +47,11 @@ export function rigOf(plan: Plan): Rig {
     put("fore", fore, forePart, ["top", "upper", "middle", "low", "ankle", "foot"], "chest");
     put("hind", hind, hindPart, ["top", "upper", "middle", "ankle", "foot"], "pelvis");
   }
+  if (plan.wings) for (const [i, s] of sides.entries()) {
+    const at = ([x, y, z]: Vec): Vec => [x * (i ? -1 : 1), y, z], { arm, rays } = plan.wings;
+    add(`wing1${s}`, "chest", at(arm[0])); add(`wing2${s}`, `wing1${s}`, at(arm[1])); add(`wing3${s}`, `wing2${s}`, at(arm[2]));
+    rays.forEach((r, n) => add(`ray${n + 1}${s}`, `wing${r.on}${s}`, at(r.at)));
+  }
   return { bones, index, plan };
 }
 
@@ -54,11 +61,12 @@ export function weigh(rig: Rig, flesh: Body, surface: Surface, smooth = 6) {
   const common = new Set(["cannon", "pastern", "foot"]), own = new Set<string>([...forePart, ...hindPart]), middle = 0;
   const resolve = (name: string, x: number, z: number) => {
     if (name === "ear") return at[`ear${x >= 0 ? "L" : "R"}`];
-    if (!own.has(name)) return at[name] ?? at[`tail${plan.tail.length - 1}`];
+    if (/^(wing|ray)/.test(name)) return at[`${name}${x >= 0 ? "L" : "R"}`];
+    if (!own.has(name)) return at[name] ?? at[`tail${(plan.tail?.length ?? 2) - 1}`];
     const end = common.has(name) ? (z > middle ? "fore" : "hind") : (forePart as readonly string[]).includes(name) ? "fore" : "hind";
     return at[boneOf(end, name, x >= 0 ? "L" : "R")];
   };
-  const { along, at: spot } = headFrame(plan.head), hinge = spot(0.2, -0.14, 0);
+  const face = plan.head && { ...headFrame(plan.head), hinge: headFrame(plan.head).at(0.2, -0.14, 0) };
   for (let i = 0; i < n; i++) {
     const [x, y, z] = [p[i * 3], p[i * 3 + 1], p[i * 3 + 2]], ax = Math.abs(x);
     for (const c of flesh.shapes) {
@@ -75,12 +83,12 @@ export function weigh(rig: Rig, flesh: Body, surface: Surface, smooth = 6) {
       }
     }
     // Lower lip and chin follow the jaw.
-    const s = ((y - hinge[1]) * along[1] + (z - hinge[2]) * along[2]) / plan.head.length;
+    const s = face ? ((y - face.hinge[1]) * face.along[1] + (z - face.hinge[2]) * face.along[2]) / plan.head.length : 0;
     const row = full.subarray(i * m, i * m + m);
     if (row[at.head] > 0 && s > 0) {
       const u = plan.head.mouth, q = s + 0.2; let j = 1; while (j < u.length - 1 && u[j][0] < q) j++;
       const [a, b] = [u[j - 1], u[j]], line = a[1] + (b[1] - a[1]) * Math.max(0, Math.min(1, (q - a[0]) / (b[0] - a[0]))), f = headFrame(plan.head), c = f.at(0, 0, 0);
-      const up = ((y - c[1]) * f.up[1] + (z - c[2]) * f.up[2]) / plan.head.length, share = Math.min(1, Math.max(0, (line - up) / 0.02)) * Math.min(1, Math.max(0, s / 0.35));
+      const up = ((y - c[1]) * f.up[1] + (z - c[2]) * f.up[2]) / plan.head.length / (plan.head.fat ?? 1), share = Math.min(1, Math.max(0, (line - up) / 0.02)) * Math.min(1, Math.max(0, s / 0.35));
       row[at.jaw] += row[at.head] * share; row[at.head] *= 1 - share;
     }
     let sum = 0; for (let b = 0; b < m; b++) sum += row[b];

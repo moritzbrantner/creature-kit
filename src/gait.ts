@@ -6,7 +6,7 @@ import { type Leg, legs } from "./rig.ts";
 export const GRAVITY = 9.81;
 export type GaitName = "walk" | "trot" | "canter" | "gallop";
 export type Gait = {
-  /** When each foot comes down, in strides after the left hind foot. */
+  /** When each foot comes down, in strides. Each gait begins where the feet have the shortest way from the gait before it. */
   phase: Record<Leg, number>;
   /** Up and down of the back in strides per beat, the see-saw of the body in degrees, and how far a wrist folds. */
   bounce: number; beats: number; beat: number; rock: number; fold: number; lift: number;
@@ -14,8 +14,8 @@ export type Gait = {
 export const gaits: Record<GaitName, Gait> = {
   walk: { phase: { hindL: 0, foreL: 0.24, hindR: 0.5, foreR: 0.74 }, bounce: 0.008, beats: 2, beat: 0.12, rock: 0.6, fold: 62, lift: 0.085 },
   trot: { phase: { hindL: 0, foreL: 0.5, hindR: 0.5, foreR: 1 }, bounce: 0.024, beats: 2, beat: 0.25, rock: 0.4, fold: 82, lift: 0.13 },
-  canter: { phase: { hindL: 0, foreL: 0.3, hindR: 0.26, foreR: 0.52 }, bounce: 0.03, beats: 1, beat: 0.3, rock: 5, fold: 95, lift: 0.16 },
-  gallop: { phase: { hindL: 0, foreL: 0.4, hindR: 0.12, foreR: 0.52 }, bounce: 0.026, beats: 1, beat: 0.3, rock: 6, fold: 105, lift: 0.18 },
+  canter: { phase: { hindL: 0.2, foreL: 0.5, hindR: 0.46, foreR: 0.72 }, bounce: 0.03, beats: 1, beat: 0.5, rock: 5, fold: 95, lift: 0.16 },
+  gallop: { phase: { hindL: 0.2, foreL: 0.6, hindR: 0.32, foreR: 0.72 }, bounce: 0.026, beats: 1, beat: 0.5, rock: 6, fold: 105, lift: 0.18 },
 };
 const names = Object.keys(gaits) as GaitName[];
 const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
