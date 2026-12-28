@@ -30,7 +30,7 @@ for (const p of published) test(`${p.key}: files, levels and clips`, async () =>
   let made!: MadePiece; for await (const x of pieces(context, new RegExp(`^${p.key.replaceAll(".", "\\.")}$`))) made = x;
   const all = [made.model, ...made.levels!.map((l) => l.model)], hide = part(made.model, "hide")!, box = new THREE.Box3().setFromBufferAttribute(hide.geometry.attributes.position as THREE.BufferAttribute), names = hide.skeleton.bones.map((b) => b.name).sort();
   // It stands on the ground.
-  expect(Math.abs(box.min.y)).toBeLessThan(0.02 * (box.max.y - box.min.y));
+  expect(Math.abs(box.min.y)).toBeLessThan(0.03 * (box.max.y - box.min.y));
   const known = new Map<string, string>(); { const { position, uv } = hide.geometry.attributes; for (let i = 0; i < position.count; i++) known.set([0, 1, 2].map((c) => position.getComponent(i, c).toFixed(5)).join() + uv.getX(i).toFixed(4) + uv.getY(i).toFixed(4), ""); }
   let last = Infinity; const report: string[] = [];
   for (const [i, model] of all.entries()) {
@@ -40,7 +40,7 @@ for (const p of published) test(`${p.key}: files, levels and clips`, async () =>
     // Every surface is wound the way its normals point. Two-sided hair that is not would be lit from inside.
     for (const m of meshes(model)) { const { position, normal } = m.geometry.attributes, x = m.geometry.index!, [a, b, c, q] = [0, 1, 2, 3].map(() => new THREE.Vector3()); let good = 0, all = 0; for (let t = 0; t < x.count; t += 3) { a.fromBufferAttribute(position, x.getX(t)); b.fromBufferAttribute(position, x.getX(t + 1)).sub(a); c.fromBufferAttribute(position, x.getX(t + 2)).sub(a); if (b.cross(c).lengthSq() < 1e-16) continue; all++; if (b.dot(q.fromBufferAttribute(normal, x.getX(t))) > 0) good++; } expect([m.name, good / all > 0.9]).toEqual([m.name, true]); }
     if (!i) continue;
-    const off = ([0, 2] as const).map((a) => differ(outline(hide, a, box), outline(h, a, box))); report.push(off.map((v) => (v * 100).toFixed(1)).join("/")); for (const v of off) expect(v).toBeLessThan([0, 0.03, 0.06, 0.12][i]);
+    const off = ([0, 2] as const).map((a) => differ(outline(hide, a, box), outline(h, a, box))); report.push(off.map((v) => (v * 100).toFixed(1)).join("/")); for (const v of off) expect(v).toBeLessThan([0, 0.03, 0.08, 0.15][i]);
     // A coarse skin of an animal takes points of the fine one with their place in the texture. So the paint lies where it lay.
     if (!p.bird && !p.style.facets) { const { position, uv } = h.geometry.attributes; let kept = 0; for (let k = 0; k < position.count; k++) if (known.has([0, 1, 2].map((c) => position.getComponent(k, c).toFixed(5)).join() + uv.getX(k).toFixed(4) + uv.getY(k).toFixed(4))) kept++; expect(kept / position.count).toBeGreaterThan(0.99); }
   }

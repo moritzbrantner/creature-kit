@@ -62,7 +62,7 @@ const thickness = (u: number) => 1 - step(0, 0.5, u);
 
 /** Skin between the fingers, from the last finger to the flank, hanging a little and cut in bows along its edge. */
 export function web(rig: Rig, plan: Plan, shade: (across: number, along: number) => Vec, options: { detail?: number } = {}): WingPart {
-  const { arm, rays } = plan.wings!, n = options.detail === 1 || !options.detail ? 9 : 4, position: number[] = [], uv: number[] = [], colour: number[] = [], index: number[] = [], bones: number[] = [], weights: number[] = [];
+  const { arm, rays } = plan.wings!, n = options.detail === 1 || !options.detail ? 9 : options.detail > 0.3 ? 5 : options.detail > 0.15 ? 3 : 2, position: number[] = [], uv: number[] = [], colour: number[] = [], index: number[] = [], bones: number[] = [], weights: number[] = [];
   // The last edge runs from the shoulder along the flank.
   const flank: Vec = [arm[0][0] * 1.05, arm[0][1] - 0.1 * (rays[0].tip[0] - arm[0][0]), arm[0][2] - 0.42 * (rays[0].tip[0] - arm[0][0])];
   const edges: { from: Vec; to: Vec; bone: string }[] = [...rays.map((r, i) => ({ from: r.at, to: r.tip, bone: `ray${i + 1}` })), { from: arm[1], to: lerp(rays.at(-1)!.tip, flank, 0.55), bone: "wing2" }, { from: arm[0], to: flank, bone: "chest" }];

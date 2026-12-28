@@ -31,7 +31,7 @@ const pool: ShowScene = {
   controls: [seed(5), range("alarm", "Alarm after", 44, 70, 1, 56, { unit: "s" }), range("mist", "Mist", 0, 2, 0.1, 1, { live: true })],
   async build(stage, v) {
     const s = n(v, "seed"), alarm = n(v, "alarm"), hole: Pool = { at: [0, 0], radius: 5.6, wild: 0.24, seed: s }, ground = land(s, 1, hole), level = -0.06, lips: Ground = (x, z) => Math.max(level, ground(x, z)), view: View = seen({ position: [-5.4, 1.32, 5.6], target: [1.6, 0.95, -2.6], fov: 38 }), object = new THREE.Group();
-    const horses = await Stock.of(stage, ["horse.chestnut", "horse.foal-bay", "horse.grey", "horse.piebald", "horse.bay", "horse.foal-grey", "horse.black"]), deer = await Stock.of(stage, ["deer.stag", "deer.hind", "deer.hind", "deer.fawn", "deer.hind", "deer.hind"], 1), cattle = await Stock.of(stage, ["cattle.highland-red", "cattle.highland-black", "cattle.calf-red", "cattle.dun", "cattle.highland-red", "cattle.friesian", "cattle.calf-friesian"], 1);
+    const horses = await Stock.of(stage, ["horse.chestnut", "horse.foal-bay", "horse.grey", "horse.piebald", "horse.bay", "horse.foal-grey"]), deer = await Stock.of(stage, ["deer.stag", "deer.hind", "deer.hind", "deer.fawn", "deer.hind", "deer.hind"], 1), cattle = await Stock.of(stage, ["cattle.highland-red", "cattle.dun", "cattle.calf-red", "cattle.dun", "cattle.highland-red", "cattle.friesian", "cattle.calf-friesian"], 1);
     const seconds = 92, avoid = [{ x: 0, z: 0, radius: 5.0 }], from = { x: -16, z: 6 }, flee: Call = { at: alarm, do: "flee", from, seconds: 7 };
     const h1 = herd({ members: horses.members({ 1: 0, 5: 4 }), seed: s, seconds, start: { x: 10, z: -9, radius: 4 }, avoid, calls: [{ at: 0, do: "graze", round: { x: 10, z: -9 }, radius: 4 }, { at: 3, do: "go", to: { x: 3.4, z: -2.6 }, radius: 4.2, drink: true }, flee, { at: alarm + 15, do: "graze", round: { x: 14, z: -16 }, radius: 7 }] });
     const h2 = herd({ members: deer.members({ 3: 1 }), seed: s + 1, seconds, start: { x: -7, z: -27, radius: 6 }, avoid, calls: [{ at: 0, do: "graze", round: { x: -7, z: -27 }, radius: 6 }, { ...flee, at: alarm + 1, seconds: 5 }, { at: alarm + 14, do: "graze", round: { x: -4, z: -38 }, radius: 7 }] });
@@ -49,7 +49,7 @@ const pool: ShowScene = {
       sheet.sample(t, drinking); fog.object.visible = thick > 0; fog.sample(t); fog.object.traverse((o) => { if (o instanceof THREE.Sprite) o.material.opacity *= thick; });
     };
     const first = new THREE.PerspectiveCamera(); first.position.set(...view.position); sample(37, first);
-    return { object, sample, camera: view, set: (q) => { thick = n(q, "mist"); }, facts: () => ({ Animals: 20, Birds: 31 }), dispose() { horses.dispose(); deer.dispose(); cattle.dispose(); } };
+    return { object, sample, camera: view, set: (q) => { thick = n(q, "mist"); }, facts: () => ({ Animals: 19, Birds: 31 }), dispose() { horses.dispose(); deer.dispose(); cattle.dispose(); } };
   },
 };
 
@@ -103,7 +103,7 @@ const gaits: ShowScene = {
 const wardrobe: Record<string, { label: string; grown: string; young?: string; coat: string }> = {
   grey: { label: "Grey horse", grown: "horse.grey", young: "horse.foal-grey", coat: "grey" }, piebald: { label: "Piebald horse", grown: "horse.piebald", young: "horse.foal-bay", coat: "piebald" }, chestnut: { label: "Chestnut horse", grown: "horse.chestnut", young: "horse.foal-bay", coat: "chestnut" }, bay: { label: "Bay horse", grown: "horse.bay", young: "horse.foal-bay", coat: "bay" },
   zebra: { label: "Zebra", grown: "zebra", coat: "zebra" }, deer: { label: "Red deer", grown: "deer.hind", young: "deer.fawn", coat: "red deer" }, stag: { label: "Highland stag", grown: "deer.stag", young: "deer.fawn", coat: "highland deer" }, friesian: { label: "Black and white cow", grown: "cattle.friesian", young: "cattle.calf-friesian", coat: "friesian" }, highland: { label: "Highland cow", grown: "cattle.highland-red", young: "cattle.calf-red", coat: "highland red" },
-  timber: { label: "Timber wolf", grown: "wolf.timber", coat: "timber wolf" }, white: { label: "White wolf", grown: "wolf.white", coat: "white wolf" }, black: { label: "Black wolf", grown: "wolf.black", coat: "black wolf" },
+  timber: { label: "Timber wolf", grown: "wolf.timber", coat: "timber wolf" }, white: { label: "White wolf", grown: "wolf.white", coat: "white wolf" }, black: { label: "Black wolf", grown: "wolf.timber", coat: "black wolf" },
 };
 const coats: ShowScene = {
   id: "coats", title: "A coat grown on the skin", mood: "day", ground: "none", haze: 0.0026, duration: 24, start: 2, turnSky: 60,
@@ -145,7 +145,7 @@ const parts: ShowScene = {
 
 // ---- Herd and flock
 
-const herds: Record<string, { label: string; keys: string[]; young: string }> = { deer: { label: "Red deer", keys: ["deer.hind"], young: "deer.fawn" }, horse: { label: "Horses", keys: ["horse.bay", "horse.chestnut", "horse.black", "horse.grey", "horse.piebald"], young: "horse.foal-bay" }, zebra: { label: "Zebras", keys: ["zebra"], young: "zebra" }, cattle: { label: "Cattle", keys: ["cattle.friesian", "cattle.dun"], young: "cattle.calf-friesian" } };
+const herds: Record<string, { label: string; keys: string[]; young: string }> = { deer: { label: "Red deer", keys: ["deer.hind"], young: "deer.fawn" }, horse: { label: "Horses", keys: ["horse.bay", "horse.chestnut", "horse.grey", "horse.piebald"], young: "horse.foal-bay" }, zebra: { label: "Zebras", keys: ["zebra"], young: "zebra" }, cattle: { label: "Cattle", keys: ["cattle.friesian", "cattle.dun"], young: "cattle.calf-friesian" } };
 const flight: ShowScene = {
   id: "herd", title: "A herd takes fright", mood: "dusk", ground: "none", haze: 0.0036, duration: 48, start: 17.6, turnSky: -35,
   text: "The nearest animal sees the wolf first, and the alarm runs through the herd. They bunch, turn together and keep out of each other's way, and the birds between them go up. Every animal has its own pose and its own footfalls. The herd is worked out once, so the timeline can jump.",
@@ -168,7 +168,7 @@ const flight: ShowScene = {
 
 // ---- Styles
 
-const rows: Record<string, { label: string; keys: string[] }> = { wolf: { label: "Wolf", keys: ["stone.wolf", "wolf.timber", "carved.wolf", "spirit.wolf"] }, stag: { label: "Stag", keys: ["carved.stag", "deer.stag", "spirit.stag"] }, horse: { label: "Horse", keys: ["carved.horse", "horse.grey", "spirit.horse"] }, cattle: { label: "Cow", keys: ["carved.cattle", "cattle.highland-red"] }, griffin: { label: "Griffin", keys: ["stone.griffin", "griffin"] }, dragon: { label: "Dragon", keys: ["stone.dragon", "dragon.red"] } };
+const rows: Record<string, { label: string; keys: string[] }> = { wolf: { label: "Wolf", keys: ["stone.wolf", "wolf.timber", "carved.wolf", "spirit.wolf"] }, stag: { label: "Stag", keys: ["carved.stag", "deer.stag", "spirit.stag"] }, horse: { label: "Horse", keys: ["carved.horse", "horse.grey"] }, griffin: { label: "Griffin", keys: ["stone.griffin", "griffin"] }, dragon: { label: "Dragon", keys: ["stone.dragon", "dragon.red"] } };
 const styles: ShowScene = {
   id: "styles", title: "One animal, four materials", mood: "dusk", ground: "none", haze: 0.004, duration: 30, start: 5, turnSky: 42, bloom: 0.2,
   text: "Hair and hide, limewood cut with a knife, weathered stone, and threads of light. A style changes the shape, the paint and how light meets the surface. The skeleton stays the same, so a carved wolf walks as a wolf does.",

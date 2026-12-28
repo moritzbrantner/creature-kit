@@ -1,12 +1,13 @@
 // bun scripts/bake.ts <kind> [style] [filter]     bakes one kind of animal into .kit/bake/<key>.<level>.glb
 import { mkdirSync } from "node:fs";
 import { writeGlb } from "@moritzbrantner/asset-kit-core";
-import { kinds, order } from "../src/beasts.ts";
+import { kinds, order, statues } from "../src/beasts.ts";
 import { type Photograph, styles } from "../src/styles.ts";
 import { animal } from "./animal.ts";
 
 const [name, styleId = "natural", only = "."] = process.argv.slice(2), kind = kinds.find((k) => k.name === name), style = styles.find((s) => s.id === styleId);
 if (!kind || !style) throw new Error(`No ${kind ? "style" : "kind"} ${kind ? styleId : name}`);
+if (style.finish && !statues[style.id].includes(name)) throw new Error(`${name} is not published in ${style.title}`);
 const t0 = performance.now(), say = (text: string) => console.log(`${((performance.now() - t0) / 1000).toFixed(1)}s ${text}`);
 mkdirSync(".kit/bake", { recursive: true });
 /** A photographed surface from ambientCG as linear numbers. The pictures lie in .kit/photo. */

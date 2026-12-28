@@ -112,7 +112,7 @@ export async function animal(order: Order, say: (text: string) => void): Promise
   // Coarser skins keep the texture, so they are thinned with it.
   const skins = [mesh];
   for (const target of levelsOf.slice(1)) { const t = await thin(whole, target, whole.uv, 0.2), part = { ...t, uv: t.uv! }; if (!style.facets) skins.push(part); else { const cut = facet(part); skins.push({ ...cut, from: cut.from.map((i) => t.from[i]) }); } }
-  const down = style.bald ? undefined : await thin(whole, 5600, whole.uv, 0.2);
+  const down = style.bald ? undefined : await thin(whole, 4400, whole.uv, 0.2);
   const ball = eyes(plan), m0 = ball.position.length / 3, headOnly = { joints: new Uint8Array(m0 * 4), weights: new Float32Array(m0 * 4) }; for (let i = 0; i < m0; i++) { headOnly.joints[i * 4] = rig.index.head; headOnly.weights[i * 4] = 1; }
   const gather = (from: ArrayLike<number>) => { const joints = new Uint8Array(from.length * 4), weights = new Float32Array(from.length * 4); for (let i = 0; i < from.length; i++) { joints.set(hold.joints.subarray(from[i] * 4, from[i] * 4 + 4), i * 4); weights.set(hold.weights.subarray(from[i] * 4, from[i] * 4 + 4), i * 4); } return { joints, weights }; };
   const lockMap = await picture(locks(512, 4), 512, 512, "cut"), furMap = await picture(stubble(256), 256, 256, "cut"), finder = new Nearby(P0, H * 0.03);
@@ -144,8 +144,8 @@ export async function animal(order: Order, say: (text: string) => void): Promise
         add({ ...hair, colour }, order.rig || !rig.index.switch1 ? gather(hair.hold) : swing(rig, hair, gather(hair.hold)), hairStuff, `hair${c || ""}`);
       }
       if (level < 2 && fur && down) {
-        const base = level ? await thin(whole, 2400, whole.uv, 0.2) : down, area = extent(whole), from = base.from;
-        const coat = shells({ ...base, uv: base.uv! }, (i) => fur(sites[from[i]], job.look.season), (i) => way(from[i]), (i) => tint(from[i]), level ? 5 : 9, area / LOCK);
+        const base = level ? await thin(whole, 1900, whole.uv, 0.2) : down, area = extent(whole), from = base.from;
+        const coat = shells({ ...base, uv: base.uv! }, (i) => fur(sites[from[i]], job.look.season), (i) => way(from[i]), (i) => tint(from[i]), level ? 4 : 7, area / LOCK);
         add(coat, gather(Array.from(coat.hold, (i) => from[i])), furStuff, "fur");
       }
       const wings = plan.wings;
@@ -196,8 +196,14 @@ function facet(m: Part): Part & { from: Uint32Array } {
 }
 /** Whole numbers of two bytes are exact enough for weights and colours, and half as large. */
 const short = (a: Float32Array, size: number) => new THREE.BufferAttribute(Uint16Array.from(a, (v) => Math.round(clamp(v) * 65535)), size, true);
+/** Four shares of a whole. Rounding must not change their sum, so the largest one takes what is left. */
+export function shares(w: Float32Array) {
+  const out = new Uint16Array(w.length);
+  for (let i = 0; i < w.length; i += 4) { let sum = 0, most = 0; for (let k = 0; k < 4; k++) { out[i + k] = Math.round(clamp(w[i + k]) * 65535); sum += out[i + k]; if (out[i + k] > out[i + most]) most = k; } out[i + most] += 65535 - sum; }
+  return new THREE.BufferAttribute(out, 4, true);
+}
 export function geometry(m: Part, j: Uint8Array, w: Float32Array) {
   const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(m.position, 3)); g.setAttribute("normal", new THREE.BufferAttribute(m.normal, 3)); g.setAttribute("uv", new THREE.BufferAttribute(m.uv, 2));
   if (m.colour) g.setAttribute("color", short(m.colour, 4));
-  g.setAttribute("skinIndex", new THREE.BufferAttribute(j, 4)); g.setAttribute("skinWeight", short(w, 4)); g.setIndex(new THREE.BufferAttribute(m.position.length / 3 < 65535 ? Uint16Array.from(m.index) : m.index, 1)); return g;
+  g.setAttribute("skinIndex", new THREE.BufferAttribute(j, 4)); g.setAttribute("skinWeight", shares(w)); g.setIndex(new THREE.BufferAttribute(m.position.length / 3 < 65535 ? Uint16Array.from(m.index) : m.index, 1)); return g;
 }
