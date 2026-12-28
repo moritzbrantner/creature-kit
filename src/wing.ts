@@ -21,33 +21,42 @@ export function wing(kind: Wing["kind"], at: Vec, span: number, thick = span * 0
 
 export type WingPart = { surface: Surface & { uv: Float32Array; colour: Float32Array }; bones: Uint8Array; weights: Float32Array };
 const FEATHER = 4;
+/** Collects feathers: strips that are arched along and across, with the picture of one of four feathers on each. */
+export class Quills {
+  private position: number[] = []; private normal: number[] = []; private uv: number[] = []; private colour: number[] = []; private index: number[] = []; private bones: number[] = [];
+  add(base: Vec, dir: Vec, over: Vec, long: number, width: number, bone: number, segments: number, luck: number, shade: (along: number) => Vec, lift: (along: number) => number = () => 0, mirror = 1) {
+    const across = unit(cross(over, dir)), up = unit(cross(dir, across)), from = this.position.length / 3, strip = Math.floor(luck * 3.999);
+    for (let s = 0; s <= segments; s++) {
+      const u = s / segments;
+      for (const side of [-1, 0, 1]) {
+        const w = side * width * 0.5, y = lift(u) - 0.05 * u * u * long - Math.abs(side) * width * 0.07, p = [0, 1, 2].map((c) => base[c] + dir[c] * long * u + across[c] * w + up[c] * y), q = unit([0, 1, 2].map((c) => up[c] + across[c] * side * 0.4) as Vec);
+        this.position.push(p[0] * mirror, p[1], p[2]); this.normal.push(q[0] * mirror, q[1], q[2]); this.uv.push((strip + 0.5 + side * 0.48) / FEATHER, 0.005 + u * 0.99); this.colour.push(...shade(u), 1); this.bones.push(bone);
+      }
+    }
+    for (let s = 0; s < segments; s++) for (const o of [0, 1]) { const a = from + s * 3 + o; if (mirror > 0) this.index.push(a, a + 3, a + 1, a + 1, a + 3, a + 4); else this.index.push(a, a + 1, a + 3, a + 1, a + 4, a + 3); }
+  }
+  part(): WingPart {
+    const n = this.bones.length, bones = new Uint8Array(n * 4), weights = new Float32Array(n * 4); this.bones.forEach((b, i) => { bones[i * 4] = b; weights[i * 4] = 1; });
+    return { surface: { position: Float32Array.from(this.position), normal: Float32Array.from(this.normal), uv: Float32Array.from(this.uv), colour: Float32Array.from(this.colour), index: Uint32Array.from(this.index) }, bones, weights };
+  }
+}
 /** Feathers in rows: the long ones on the rays, and coverts that lie over their quills like tiles. */
-export function plumage(rig: Rig, wing: Wing, shade: (row: number, along: number, out: number, luck: number) => Vec, options: { detail?: number; seed?: number } = {}): WingPart {
-  const { detail = 1, seed = 1 } = options, position: number[] = [], normal: number[] = [], uv: number[] = [], colour: number[] = [], index: number[] = [], bones: number[] = [], weights: number[] = [];
-  const { arm, rays } = wing, segments = detail === 1 ? 5 : detail > 0.4 ? 3 : 2;
+export function plumage(rig: Rig, wing: Wing, shade: (row: number, along: number, out: number, luck: number) => Vec, options: { detail?: number; seed?: number; quills?: Quills; /** Feathers in the longest row. */ count?: number } = {}): WingPart {
+  const { detail = 1, seed = 1, quills = new Quills(), count: full = 24 } = options, { arm, rays } = wing, segments = detail === 1 ? 5 : detail > 0.4 ? 3 : 2;
   // Along the arm from elbow to the end of the hand, and the direction of a feather there, between those of the rays.
   const spots = rays.map((r) => r.at[0]), quill = (t: number): Vec => (t < 0.5 ? lerp(arm[1], arm[2], t * 2) : lerp(arm[2], arm[3], t * 2 - 1));
-  const rows = [{ n: 24, share: 1, wide: 1, lift: 0 }, { n: 20, share: 0.52, wide: 1.1, lift: 0.012 }, { n: 20, share: 0.34, wide: 1.15, lift: 0.021 }, { n: 18, share: 0.22, wide: 1.2, lift: 0.029 }], span = rays.at(-1)!.tip[0] - arm[0][0];
+  const rows = [{ n: 1, share: 1, wide: 1, lift: 0 }, { n: 0.84, share: 0.52, wide: 1.1, lift: 0.012 }, { n: 0.84, share: 0.34, wide: 1.15, lift: 0.021 }, { n: 0.76, share: 0.22, wide: 1.2, lift: 0.029 }], span = rays.at(-1)!.tip[0] - arm[0][0];
   for (const mirror of [1, -1]) rows.forEach(({ n, share, wide, lift }, row) => {
-    const count = Math.max(6, Math.round(n * (detail === 1 ? 1 : 0.4 + detail * 0.5)));
+    const count = Math.max(6, Math.round(n * full * (detail === 1 ? 1 : 0.4 + detail * 0.5)));
     for (let i = 0; i < count; i++) {
       const luck = hash(i, row, 5, seed), t = -0.32 + 1.32 * ((i + 0.5) / count), base = t < 0 ? lerp(arm[1], arm[0], -t * 1.9) : quill(t);
       let k = 0; while (k < rays.length - 2 && spots[k + 1] < base[0]) k++;
       const f = Math.min(1.05, Math.max(-0.6, (base[0] - spots[k]) / (spots[k + 1] - spots[k]))), a = sub(rays[k].tip, rays[k].at), b = sub(rays[k + 1].tip, rays[k + 1].at), dir = unit(lerp(unit(a), unit(b), f)), near = f < 0.5 ? k : k + 1;
       const long = (Math.hypot(...a) + (Math.hypot(...b) - Math.hypot(...a)) * f) * share * (0.96 + 0.08 * luck) * (t < 0 ? 1 + t * 0.7 : 1), width = (span * 1.35 / count) * wide * (0.8 + 0.25 * Math.min(1, Math.max(0, t)));
-      const across = unit(cross([0, 1, 0], dir)), up = unit(cross(dir, across)), from = position.length / 3, bone = rig.index[`${t < -0.02 ? "wing1" : `ray${near + 1}`}${mirror > 0 ? "L" : "R"}`], strip = Math.floor(luck * 3.999);
-      for (let s = 0; s <= segments; s++) {
-        const u = s / segments, curve = -0.1 * u * u * long * 0.5, h = lift * span * 0.5 * (1 - u * 0.6) + 0.0016 * (i % 3) + thickness(u) * wing.thick[1] * 0.5;
-        for (const side of [-1, 0, 1]) {
-          const w = side * width * 0.5, y = h + curve - Math.abs(side) * width * 0.07;
-          const p = [0, 1, 2].map((c) => base[c] + dir[c] * long * u + across[c] * w + up[c] * y), q = unit([0, 1, 2].map((c) => up[c] + across[c] * side * 0.4) as Vec);
-          position.push(p[0] * mirror, p[1], p[2]); normal.push(q[0] * mirror, q[1], q[2]); uv.push((strip + 0.5 + side * 0.48) / FEATHER, 0.005 + u * 0.99); colour.push(...shade(row, u, Math.max(0, t), luck), 1); bones.push(bone, 0, 0, 0); weights.push(1, 0, 0, 0);
-        }
-      }
-      for (let s = 0; s < segments; s++) for (const o of [0, 1]) { const a = from + s * 3 + o; if (mirror > 0) index.push(a, a + 3, a + 1, a + 1, a + 3, a + 4); else index.push(a, a + 1, a + 3, a + 1, a + 4, a + 3); }
+      quills.add(base, dir, [0, 1, 0], long, width, rig.index[`${t < -0.02 ? "wing1" : `ray${near + 1}`}${mirror > 0 ? "L" : "R"}`], segments, luck, (u) => shade(row, u, Math.max(0, t), luck), (u) => lift * span * 0.5 * (1 - u * 0.6) + 0.0016 * span * 0.7 * (i % 3) + thickness(u) * wing.thick[1] * 0.5, mirror);
     }
   });
-  return { surface: { position: Float32Array.from(position), normal: Float32Array.from(normal), uv: Float32Array.from(uv), colour: Float32Array.from(colour), index: Uint32Array.from(index) }, bones: Uint8Array.from(bones), weights: Float32Array.from(weights) };
+  return quills.part();
 }
 const thickness = (u: number) => 1 - step(0, 0.5, u);
 
