@@ -50,3 +50,5 @@ export const kinds: Kind[] = [
   { name: "pegasus", title: "Winged horse", plan: pegasus, size: 2048, levels: [27000, 8500, 2400, 800], beasts: [{ key: "pegasus", title: "Winged white horse", coat: "white", groom: "horse" }] },
 ];
 export const order = (b: Beast) => ({ key: b.key, coat: coatOf(b.coat), look: b.look, groom: grooms[b.groom] });
+/** Which bodies are published in which other style. */
+export const statues: Record<string, string[]> = { carved: ["horse", "stag", "wolf", "cattle"], stone: ["griffin", "dragon", "wolf"], spirit: ["stag", "wolf", "horse"] };

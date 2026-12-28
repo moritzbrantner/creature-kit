@@ -9,7 +9,7 @@ export const channels = ["horn", "bare", "face", "ear", "dark", "plate"] as cons
 export type Channel = (typeof channels)[number];
 const HORN = new Set(["hoof", "claw", "horn", "antler", "beak"]), BARE = new Set(["nosepad", "pad", "coronet"]), FACE = new Set(["head", "nose", "chin", "lid"]);
 /** Scales along a back or belly, and the skin of wings. */
-const PLATE = new Set(["plate", "web"]);
+const PLATE = new Set(["plate", "web", "mane"]);
 
 /** Looks at the flesh at one point. `scale` is the size of the animal's head. */
 export function surveyor(flesh: Body, scale: number) {
