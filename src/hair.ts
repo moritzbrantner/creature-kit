@@ -26,7 +26,7 @@ export function comb(flesh: Body, roots: Root[], options: { segments?: number; s
       d = unit([p[0] - back[0], p[1] - back[1], p[2] - back[2]]);
       const along = n[0] * d[0] + n[1] * d[1] + n[2] * d[2]; n = unit([n[0] - d[0] * along, n[1] - d[1] * along, n[2] - d[2] * along]);
     }
-    for (let i = 0; i < segments; i++) { const a = base + i * 2; index.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    for (let i = 0; i < segments; i++) { const a = base + i * 2; index.push(a, a + 2, a + 1, a + 1, a + 2, a + 3); }
   });
   return { position: Float32Array.from(position), normal: Float32Array.from(normal), uv: Float32Array.from(uv), index: Uint32Array.from(index), hold: Uint32Array.from(hold), far: Float32Array.from(far), root: Uint32Array.from(root) };
 }

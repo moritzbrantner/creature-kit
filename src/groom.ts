@@ -32,7 +32,7 @@ export const grooms: Record<string, Groom> = {
 griffin: { locks: ({ flesh, plan, surface, site, way, hold }) => [
     { group: "mane", segments: 4, roots: tail(flesh, plan, hold, { count: 70, width: 0.035, ground: 0, from: 0.86, spread: 0.5 }).map((r) => ({ ...r, length: 0.26, droop: 0.12 })) },
     // Hackles: the long pointed feathers of an eagle's neck, which stand a little off the breast.
-    { group: "own", segments: 3, roots: scatter(surface, 1300, (i) => { const s = site[i], neck = s.neck * (1 - step(0.1, 0.5, s.face)) * soft(s) * step(0.3, 0.6, s.front); return { length: neck * 0.13, density: neck, lift: 0.14, droop: 0.12 }; }, way, 0.034) },
+    { group: "own", segments: 3, roots: scatter(surface, 2600, (i) => { const s = site[i], neck = s.neck * (1 - step(0.1, 0.5, s.face)) * soft(s) * step(0.3, 0.6, s.front); return { length: neck * (0.07 + 0.06 * step(0.3, 0, s.face)), density: neck, lift: 0.14, droop: 0.12 }; }, way, 0.034) },
   ] },
   // The ruff of a stag hangs from the throat, and is long in winter.
   stag: {

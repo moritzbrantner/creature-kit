@@ -22,7 +22,7 @@ export function creature(parts: Parts, cover: string, fine = 0.0095) {
     const p: Vec = [s.position[i * 3], s.position[i * 3 + 1], s.position[i * 3 + 2]], q: Vec = [s.normal[i * 3], s.normal[i * 3 + 1], s.normal[i * 3 + 2]]; for (const c of channels) ch[c] = marks[c][i];
     const w = way(hold.joints, hold.weights, i), d = w[0] * q[0] + w[1] * q[1] + w[2] * q[2], l = unit([w[0] - q[0] * d, w[1] - q[1] * d, w[2] - q[2] * d]);
     let strand = 0.5 + 0.35 * noise(p[0] * 60 / H, p[1] * 22 / H, p[2] * 60 / H, 3), luck = 0.5, k = 1; const tile = coat.cover?.(site(p, q, ch, ao[i]));
-    if (tile) { const size = Math.max(tile.size, H * fine * 3.2), t = (tile.kind === "feathers" ? vanes : tiles)(p, l, q, size, tile.long); luck = t.luck; strand = t.height; k = 0.55 + 0.6 * Math.min(1, t.height * 1.6); const tilt = (t.height - 0.5) * 0.5 * (1 - ch.horn); for (let c = 0; c < 3; c++) normal[i * 3 + c] = q[c] - l[c] * tilt; }
+    if (tile) { const size = Math.max(tile.size, H * fine * 3.2), t = (tile.kind === "feathers" || ch.face < 0.5 ? vanes : tiles)(p, l, q, size, tile.long); luck = t.luck; strand = t.height; k = 0.55 + 0.6 * Math.min(1, t.height * 1.6); const tilt = (t.height - 0.5) * 0.5 * (1 - ch.horn); for (let c = 0; c < 3; c++) normal[i * 3 + c] = q[c] - l[c] * tilt; }
     const here = site(p, q, ch, ao[i], strand, 0); here.tile = luck; const rgb = coat.paint(here, look), lit = (0.35 + 0.65 * ao[i]) * k; for (let c = 0; c < 3; c++) colour[i * 3 + c] = rgb[c] * lit;
   }
   const { root, bones, skeleton } = skeletonOf(rig), object = new THREE.Group(); object.add(root); object.name = "creature";

@@ -139,14 +139,16 @@ export const coats: Coat[] = [
     },
   },
 ];
+/** 1 on the arms of wings, which stand away from the trunk above the legs. */
+const winged = (s: Site) => step(0.24, 0.3, Math.abs(s.p[0])) * step(0.9, 1.05, s.p[1]);
 coats.push(
   {
     // An eagle in front and a lion behind: feathers thin out into hair over the ribs.
     name: "griffin", species: "griffin", iris: "#d99a1e", mane: "#3a2415",
     wing: (row, u, _out, luck) => { const long = mix(ink("#8a6a45"), ink("#2a1a10"), step(0.05, 0.6, u)), c = row === 0 ? mix(long, ink("#4a3018"), step(0.1, 0, Math.abs(((u * 6 + luck) % 1) - 0.5)) * 0.3) : mix(ink("#5c3a1f"), ink("#b98a4c"), step(0.35, 1, u) * (0.35 + 0.2 * row)), k = 1.15 * (0.8 + 0.4 * luck); return [c[0] * k, c[1] * k, c[2] * k]; },
-    cover: (s) => (s.leg > 0.5 && s.fore ? { kind: "scales", size: 0.016, long: 1 } : s.front + edge(s, 0.25, 31) * 0.12 > 0.5 && s.horn < 0.5 ? { kind: "feathers", size: 0.017 + 0.021 * (1 - s.face), long: 1.9 } : undefined),
+    cover: (s) => (s.leg > 0.5 && s.fore ? { kind: "scales", size: 0.016, long: 1 } : (s.front + edge(s, 0.25, 31) * 0.12 > 0.5 || winged(s) > 0.5) && s.horn < 0.5 ? { kind: "feathers", size: 0.017 + 0.021 * (1 - s.face), long: 1.9 } : undefined),
     paint(s, look) {
-      const front = step(0.4, 0.6, s.front + edge(s, 0.25, 31) * 0.12), crown = step(0.3, 0.75, s.neck + s.face), tint = (0.86 + 0.28 * s.tile) * (0.82 + 0.4 * step(0.55, 1, s.strand));
+      const front = Math.max(step(0.4, 0.6, s.front + edge(s, 0.25, 31) * 0.12), winged(s)), crown = step(0.3, 0.75, s.neck + s.face), tint = (0.86 + 0.28 * s.tile) * (0.82 + 0.4 * step(0.55, 1, s.strand));
       let bird = mix(mix(ink("#4a2d18"), ink("#6d4526"), s.tile), mix(ink("#a8763a"), ink("#d9b272"), s.tile), crown * (0.55 + 0.45 * s.back));
       bird = mix(bird, ink("#e6d3a8"), s.face * 0.35 * step(0.02, -0.08, s.u)); bird = [bird[0] * tint, bird[1] * tint, bird[2] * tint];
       let cat = mix(ink("#d0a76c"), ink("#a06f38"), step(0, 0.55, s.back)); cat = mix(cat, ink("#4a2f1b"), s.tail * 0.5 + s.spine * 0.3);
@@ -158,13 +160,13 @@ coats.push(
       return finish(s, c, ink("#33261d"), beak, beak, ink("#c9a878"));
     },
   },
-  ...([["dragon red", "#6e1a12", "#c0641f", "#24100d", "#d0a24a"], ["dragon green", "#28402a", "#8d8a45", "#121c14", "#b9b06a"]] as const).map(([name, main, glow, dark, under]): Coat => ({
+  ...([["dragon red", "#6e1a12", "#c0641f", "#24100d", "#b98a50"], ["dragon green", "#28402a", "#8d8a45", "#121c14", "#b9b06a"]] as const).map(([name, main, glow, dark, under]): Coat => ({
     name, species: "dragon", iris: "#e0a01c",
     wing: (_row, along, _across, luck) => { const c = mix(mix(ink(main), ink(glow), 0.3 + 0.3 * step(0.3, 1, along)), ink(dark), (1 - luck) * 0.35 + 0.2 * step(0.85, 1, along)); return [c[0] * 1.6, c[1] * 1.6, c[2] * 1.6]; },
     // Small scales on face and joints, large ones on the back.
     cover: (s) => ({ kind: "scales", size: 0.017 + 0.03 * (1 - s.face) * (1 - 0.6 * s.leg) * (0.45 + 0.55 * s.back), long: 1.35 }),
     paint(s) {
-      const belly = step(0.34, 0.12, s.back) * (1 - s.face) * (1 - step(0.05, 0.3, s.leg)), k = 0.6 + 0.8 * s.tile, cloud = rough(s.p[0] * 2.4, s.p[1] * 2.4, s.p[2] * 1.7, 3, 14);
+      const belly = step(0.44, 0.08, s.back + (s.tile - 0.5) * 0.1) * (1 - s.face) * (1 - step(0.05, 0.3, s.leg)), k = 0.6 + 0.8 * s.tile, cloud = rough(s.p[0] * 2.4, s.p[1] * 2.4, s.p[2] * 1.7, 3, 14);
       let c = mix(ink(main), ink(dark), clamp(step(0.6, 1, s.back) * 0.75 + cloud * 0.9)); c = mix(c, ink(glow), clamp(0.35 * step(0.55, 0.25, s.back) + s.face * 0.25 + (s.strand - 0.55) * 0.35));
       c = [c[0] * k, c[1] * k, c[2] * k]; c = mix(c, ink(under).map((v) => v * (0.75 + 0.4 * s.tile)) as Colour, belly * 0.85);
       return finish(s, c, ink(dark), ink("#2b2320"), ink("#8f7c60"), ink(main).map((v) => v * 0.5) as Colour);

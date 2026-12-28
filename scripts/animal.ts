@@ -73,10 +73,10 @@ export async function animal(order: Order, say: (text: string) => void): Promise
       for (const job of jobs) { const w = style.clear ? 4 : 3; for (let x = 0; x < 3; x++) job.colour[o * w + x] = screen(made.colour[x] * lit); if (w === 4) job.colour[o * 4 + 3] = 255 * (made.cover ?? 1); }
       if (glow) for (let x = 0; x < 3; x++) glow[o * 3 + x] = screen(made.glow?.[x] ?? 0);
     } else {
-      const hair = (1 - ch.horn) * (1 - ch.bare) * (1 - ch.dark) * (1 - ch.plate), e = wide * 0.5, tile = jobs[0].coat.cover?.(site(p, q, ch, shade)), at = (p: Vec) => (tile!.kind === "feathers" ? vanes : tiles)(p, way, q, tile!.size, tile!.long);
+      const hair = (1 - ch.horn) * (1 - ch.bare) * (1 - ch.dark) * (1 - ch.plate), e = wide * 0.5, tile = jobs[0].coat.cover?.(site(p, q, ch, shade)), at = (p: Vec) => (tile!.kind === "feathers" || ch.face < 0.5 ? vanes : tiles)(p, way, q, tile!.size, tile!.long);
       let s0 = 0.5, luck = 0.5;
       if (tile) {
-        const t0 = at(p), r = tile.size * 0.07, tx = at([p[0] + side[0] * r, p[1] + side[1] * r, p[2] + side[2] * r]), ty = at([p[0] + way[0] * r, p[1] + way[1] * r, p[2] + way[2] * r]), deep = tile.kind === "scales" ? 3.4 : 1.5, on = 1 - ch.horn;
+        const t0 = at(p), r = tile.size * 0.07, tx = at([p[0] + side[0] * r, p[1] + side[1] * r, p[2] + side[2] * r]), ty = at([p[0] + way[0] * r, p[1] + way[1] * r, p[2] + way[2] * r]), deep = tile.kind === "scales" ? 2.4 : 1.5, on = 1 - ch.horn;
         const barb = tile.kind === "feathers" ? strands(p, unit([way[0] + side[0] * Math.sign(t0.shaft - 0.5) * 0.4, way[1] + side[1] * 0.4, way[2] + side[2] * 0.4]), wide, 3) - 0.5 : 0;
         for (let x = 0; x < 3; x++) f[x] -= ((clamp((tx.height - t0.height) / 0.07, -3, 3) * side[x] + clamp((ty.height - t0.height) / 0.07, -3, 3) * way[x]) * deep * 0.16 + barb * 0.25 * side[x]) * on;
         s0 = clamp(t0.height + barb * 0.35 + (tile.kind === "feathers" ? t0.shaft * 0.12 : 0)); luck = t0.luck; tiling = on; gloss = tile.kind === "scales" ? 0.26 : 0.06;
@@ -90,7 +90,7 @@ export async function animal(order: Order, say: (text: string) => void): Promise
         const grain = ch.horn > 0.5 ? [noise(p[0] * 420, p[1] * 60, p[2] * 420, 8), 0] : [pore(p[0] + side[0] * r, p[1] + side[1] * r, p[2] + side[2] * r) - h0, pore(p[0] + way[0] * r, p[1] + way[1] * r, p[2] + way[2] * r) - h0], amount = ch.horn > 0.5 ? 0.07 : 0.3 * Math.max(ch.bare, ch.plate);
         for (let x = 0; x < 3; x++) f[x] -= (grain[0] * side[x] + grain[1] * way[x]) * amount;
       }
-      const root = tiling ? 1 - tiling * 0.55 * (1 - step(0.02, 0.42, s0)) : 0.84 + 0.16 * s0 * hair + 0.08 * (1 - hair);
+      const root = tiling ? 1 - tiling * (gloss > 0.1 ? 0.42 : 0.55) * (1 - step(0.02, 0.42, s0)) : 0.84 + 0.16 * s0 * hair + 0.08 * (1 - hair);
       for (const job of jobs) { const here = site(p, q, ch, shade, s0, markAt(job.grownOn, p)); here.tile = luck; const rgb = job.coat.paint(here, job.look); for (let x = 0; x < 3; x++) job.colour[o * 3 + x] = screen(rgb[x] * root * lit); }
       rough = clamp(0.72 - (s0 - 0.5) * 0.16 - ch.bare * 0.3 - ch.dark * 0.25 - ch.horn * 0.22 + (plan.foot.kind === "hoof" ? -0.12 : 0.06) - gloss * (0.4 + 0.6 * s0), 0.25);
     }
