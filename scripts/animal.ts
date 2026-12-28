@@ -10,10 +10,10 @@ import { clamp, hash, noise, step } from "../src/noise.ts";
 import { canvasCell, grow, Nearby } from "../src/pattern.ts";
 import { flesh, headFrame, type Plan } from "../src/quadruped.ts";
 import { type Rig, rigOf, skeletonOf, weigh } from "../src/rig.ts";
-import { blank, channels, layOf, siter, survey, surveyor } from "../src/site.ts";
+import { blank, channels, hollow, layOf, siter, survey, surveyor } from "../src/site.ts";
 import type { Photograph, Style } from "../src/styles.ts";
 import { feathers, plumage, veins, web } from "../src/wing.ts";
-import { hollow, largest, picture, thin, unwrap } from "./mesh.ts";
+import { largest, picture, thin, unwrap } from "./mesh.ts";
 
 export type Order = {
   name: string; plan: Plan; shapes?: Shape[]; rig?: Rig; style: Style; size: number; /** Triangles of each level. */ levels: number[];

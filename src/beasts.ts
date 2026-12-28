@@ -1,4 +1,5 @@
 // Every animal the kit publishes: which body, which coat, which hair.
+import { type BirdPlan, birds } from "./bird.ts";
 import { coatOf, type Look } from "./coat.ts";
 import { dragon, griffin, pegasus } from "./creatures.ts";
 import { grooms } from "./groom.ts";
@@ -7,6 +8,7 @@ import { cattle } from "./species/cattle.ts";
 import { deer, hind } from "./species/deer.ts";
 import { horse } from "./species/horse.ts";
 import { wolf } from "./species/wolf.ts";
+import { natural, type Style, styles } from "./styles.ts";
 import { calf, fawn, foal, zebra } from "./species/young.ts";
 
 export type Beast = { key: string; title: string; coat: string; groom: string; look?: Look };
@@ -52,3 +54,13 @@ export const kinds: Kind[] = [
 export const order = (b: Beast) => ({ key: b.key, coat: coatOf(b.coat), look: b.look, groom: grooms[b.groom] });
 /** Which bodies are published in which other style. */
 export const statues: Record<string, string[]> = { carved: ["horse", "stag", "wolf", "cattle"], stone: ["griffin", "dragon", "wolf"], spirit: ["stag", "wolf", "horse"] };
+/** Every animal with the body it stands on. A key says the species first, and the style if it is not the natural one. */
+export type Published = { key: string; title: string; family: string; style: Style; kind?: Kind; beast?: Beast; bird?: BirdPlan };
+export const published: Published[] = [
+  ...kinds.flatMap((kind) => kind.beasts.map((beast): Published => ({ key: beast.key, title: beast.title, family: ["griffin", "dragon", "pegasus"].includes(kind.name) ? "Creatures from parts" : kind.name === "wolf" ? "Hunters" : "Herd animals", style: natural, kind, beast }))),
+  ...Object.values(birds).map((bird): Published => ({ key: `bird.${bird.name}`, title: bird.name === "rook" ? "Rook" : "White egret", family: "Birds", style: natural, bird })),
+  ...styles.filter((s) => s !== natural).flatMap((style) => statues[style.id].map((name): Published => { const kind = kinds.find((k) => k.name === name)!; return { key: `${style.id}.${name}`, title: `${kind.title}, ${style.title.toLowerCase()}`, family: style.title, style, kind, beast: kind.beasts[0] }; })),
+];
+/** The measures of a published animal, as its style changed them. */
+export const planOf = (p: Published): Plan => { if (!p.kind) throw new Error(`${p.key} has two legs`); return p.style.plan?.(p.kind.plan) ?? p.kind.plan; };
+export const find = (key: string) => { const p = published.find((q) => q.key === key); if (!p) throw new Error(`No animal ${key}`); return p; };

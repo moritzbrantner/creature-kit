@@ -6,9 +6,10 @@ import * as THREE from "three";
 import { birdColour, birdFeathers, birdFlesh, birdRig, birds } from "../src/bird.ts";
 import { body, skin, type Vec } from "../src/flesh.ts";
 import { skeletonOf, weigh } from "../src/rig.ts";
+import { hollow } from "../src/site.ts";
 import { feathers } from "../src/wing.ts";
 import { geometry } from "./animal.ts";
-import { hollow, largest, picture, thin } from "./mesh.ts";
+import { largest, picture, thin } from "./mesh.ts";
 
 mkdirSync(".kit/bake", { recursive: true });
 const only = new RegExp(process.argv[2] ?? "."), quillMap = await picture(feathers(512), 512, 512, "cut");

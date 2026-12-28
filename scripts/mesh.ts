@@ -3,7 +3,7 @@ import { MeshoptSimplifier } from "meshoptimizer";
 import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import type { Skin } from "../src/atlas.ts";
-import type { Body, Surface, Vec } from "../src/flesh.ts";
+import type { Surface, Vec } from "../src/flesh.ts";
 import * as THREE from "three";
 import { png } from "./clay.ts";
 
@@ -42,18 +42,6 @@ export function unwrap(surface: Surface, size: number, name: string, warp: (p: V
   rmSync(a); rmSync(b);
   const pick = (x: Float32Array) => { const y = new Float32Array(m * 3); from.forEach((i, j) => y.set(x.subarray(i * 3, i * 3 + 3), j * 3)); return y; };
   return { position: pick(surface.position), normal: pick(surface.normal), index, uv, from };
-}
-/** How much sky each point sees, from the distance function alone: a hollow has skin closer than its distance promises. */
-export function hollow(flesh: Body, surface: Surface, size: number): Float32Array {
-  const n = surface.position.length / 3, out = new Float32Array(n), { position: p, normal: q } = surface;
-  for (let i = 0; i < n; i++) {
-    let dark = 0;
-    for (const [h, w] of [[0.012, 0.35], [0.035, 0.4], [0.09, 0.35], [0.2, 0.25]]) { const r = h * size, d = flesh.distance(p[i * 3] + q[i * 3] * r, p[i * 3 + 1] + q[i * 3 + 1] * r, p[i * 3 + 2] + q[i * 3 + 2] * r); dark += w * Math.min(1, Math.max(0, 1 - d / r)); }
-    // The ground takes light from what lies low and faces down.
-    const low = Math.max(0, -q[i * 3 + 1]) * 0.35;
-    out[i] = Math.max(0.12, 1 - dark) * (1 - low * 0.5);
-  }
-  return out;
 }
 /** A picture as KTX2, which a graphics card reads as it is. Colour is small, relief is close to exact. `cut` carries cover. */
 export async function picture(data: Uint8Array, from: number, to: number, kind: "color" | "normal" | "orm" | "cut"): Promise<THREE.Texture> {

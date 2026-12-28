@@ -81,8 +81,8 @@ export class Walker {
     return { tip: p, pitch, planted: false, share: u, fold: flex * gait.fold, heading: here.heading + (there.heading - here.heading) * ease(u), load: 0 };
   }
 
-  pose(track: Track, time: number, options: { ground?: Ground; mood?: Mood; /** Time for what does not follow the steps: breath, ears, the swing of the tail. */ clock?: number } = {}): Pose {
-    const { rig } = this, { ground = flat, mood = {}, clock = time } = options, { index } = rig;
+  pose(track: Track, time: number, options: { ground?: Ground; /** What the lips reach for, if it is not the ground: water. */ lips?: Ground; mood?: Mood; /** Time for what does not follow the steps: breath, ears, the swing of the tail. */ clock?: number } = {}): Pose {
+    const { rig } = this, { ground = flat, mood = {}, clock = time, lips = ground } = options, { index } = rig;
     const place = track.body(time), v = track.speed(time), turn = track.turn(time), mix = mixAt(v, track.hip), gait = blend(mix), moving = ease(v / (0.25 * Math.sqrt(9.81 * this.hip)));
     const feet = Object.fromEntries(legs.map((leg) => [leg, this.foot(leg, track, time, ground)])) as Record<Leg, ReturnType<Walker["foot"]>>;
     const heading = place.heading, forward = new THREE.Vector3(Math.sin(heading), 0, Math.cos(heading)), left = new THREE.Vector3(Math.cos(heading), 0, -Math.sin(heading));
@@ -172,7 +172,7 @@ export class Walker {
       put("foot", footQ);
     }
     waist.add(new THREE.Vector3(0, -down, 0).applyQuaternion(body.clone().invert()));
-    this.carry(turns, set, { mood, track, time: clock, turn, moving, mix, slope, rock, arch, curve, waist, root, body, ground });
+    this.carry(turns, set, { mood, track, time: clock, turn, moving, mix, slope, rock, arch, curve, waist, root, body, ground: lips });
     carryWings(rig, clamp(mood.wings ?? 0), mood.beat ?? 0, turns);
     turns[0].copy(body);
     return { turns, root, waist };

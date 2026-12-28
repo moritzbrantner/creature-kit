@@ -95,3 +95,16 @@ export function stripeWay(plan: Plan) {
     return unit([0, 1, 2].map((c) => (flank[c] * (1 - leg) + round[c] * leg * (c === 0 ? sign : 1)) * (1 - face) + f.along[c] * face) as Vec);
   };
 }
+
+/** How much sky each point sees, from the distance function alone: a hollow has skin closer than its distance promises. */
+export function hollow(flesh: Body, surface: Surface, size: number): Float32Array {
+  const n = surface.position.length / 3, out = new Float32Array(n), { position: p, normal: q } = surface;
+  for (let i = 0; i < n; i++) {
+    let dark = 0;
+    for (const [h, w] of [[0.012, 0.35], [0.035, 0.4], [0.09, 0.35], [0.2, 0.25]]) { const r = h * size, d = flesh.distance(p[i * 3] + q[i * 3] * r, p[i * 3 + 1] + q[i * 3 + 1] * r, p[i * 3 + 2] + q[i * 3 + 2] * r); dark += w * Math.min(1, Math.max(0, 1 - d / r)); }
+    // The ground takes light from what lies low and faces down.
+    const low = Math.max(0, -q[i * 3 + 1]) * 0.35;
+    out[i] = Math.max(0.12, 1 - dark) * (1 - low * 0.5);
+  }
+  return out;
+}

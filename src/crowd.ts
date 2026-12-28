@@ -30,10 +30,11 @@ uniform highp sampler2D crowdBones; attribute float slot; attribute vec4 skinInd
 mat4 crowdBone(float bone) { int x = int(bone + .5) * 3, y = int(slot + .5); return transpose(mat4(texelFetch(crowdBones, ivec2(x, y), 0), texelFetch(crowdBones, ivec2(x + 1, y), 0), texelFetch(crowdBones, ivec2(x + 2, y), 0), vec4(0., 0., 0., 1.))); }
 mat4 crowdPose() { return crowdBone(skinIndex.x) * skinWeight.x + crowdBone(skinIndex.y) * skinWeight.y + crowdBone(skinIndex.z) * skinWeight.z + crowdBone(skinIndex.w) * skinWeight.w; }`;
 export type Level = { object: THREE.Object3D; /** From this distance on. */ distance: number };
+const nowhere = { x: 0, y: 0, z: 0 };
 export class Crowd {
   readonly object = new THREE.Group(); private data: Float32Array; private texture: THREE.DataTexture; private wide: number; private at: Float32Array; private parts: { mesh: THREE.InstancedMesh; level: number; slots: THREE.InstancedBufferAttribute }[] = []; private distances: number[]; private shown: Uint8Array;
   /** `levels` are the files of one animal as `GLTFLoader` gives them, near ones first. */
-  constructor(readonly rig: Rig, levels: Level[], readonly count: number, options: { shadows?: number } = {}) {
+  constructor(readonly rig: Rig, levels: Level[], readonly count: number) {
     this.wide = rig.bones.length * 3; this.data = new Float32Array(this.wide * 4 * count); this.at = new Float32Array(count * 3); this.shown = new Uint8Array(count).fill(1);
     this.texture = new THREE.DataTexture(this.data, this.wide, count, THREE.RGBAFormat, THREE.FloatType); this.texture.needsUpdate = true;
     this.distances = levels.map((l) => l.distance);
@@ -51,16 +52,15 @@ export class Crowd {
       mesh.customDepthMaterial = patch(new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, ...(material.alphaTest ? { map: material.map, alphaTest: material.alphaTest } : {}) }));
       mesh.name = from.name; mesh.frustumCulled = false; mesh.count = 0; this.object.add(mesh); this.parts.push({ mesh, level, slots });
     }); });
-    void options;
   }
-  pose(i: number, turns: THREE.Quaternion[], root: { x: number; y: number; z: number }, waist?: { x: number; y: number; z: number }) { this.at.set([root.x, root.y, root.z], i * 3); palette(this.rig, turns, root, waist, this.data, i * this.wide * 4); }
+  pose(i: number, turns: THREE.Quaternion[], root: { x: number; y: number; z: number }, waist?: { x: number; y: number; z: number }) { this.at.set([root.x, root.y, root.z], i * 3); palette(this.rig, turns, nowhere, waist, this.data, i * this.wide * 4); }
   hide(i: number, hidden = true) { this.shown[i] = hidden ? 0 : 1; }
   /** Sends the poses to the graphics card and gives each animal the level that fits its distance. Fur and eyes of the near level are left out of shadows. */
   update(eye: { x: number; y: number; z: number }) {
     this.texture.needsUpdate = true;
     const level = new Uint8Array(this.count);
     for (let i = 0; i < this.count; i++) { const d = Math.hypot(this.at[i * 3] - eye.x, this.at[i * 3 + 1] - eye.y, this.at[i * 3 + 2] - eye.z); let l = 0; while (l + 1 < this.distances.length && d >= this.distances[l + 1]) l++; level[i] = l; }
-    for (const p of this.parts) { let n = 0; for (let i = 0; i < this.count; i++) if (this.shown[i] && level[i] === p.level) p.slots.array[n++] = i; p.mesh.count = n; p.mesh.visible = n > 0; p.slots.needsUpdate = true; if (p.mesh.name === "fur" || p.mesh.name === "eyes") p.mesh.castShadow = false; }
+    for (const p of this.parts) { let n = 0; for (let i = 0; i < this.count; i++) if (this.shown[i] && level[i] === p.level) { p.mesh.instanceMatrix.array.set(this.at.subarray(i * 3, i * 3 + 3), n * 16 + 12); p.slots.array[n++] = i; } p.mesh.count = n; p.mesh.visible = n > 0; p.slots.needsUpdate = p.mesh.instanceMatrix.needsUpdate = true; if (p.mesh.name === "fur" || p.mesh.name === "eyes") p.mesh.castShadow = false; }
   }
   dispose() { this.texture.dispose(); for (const p of this.parts) { (p.mesh.material as THREE.Material).dispose(); p.mesh.dispose(); } }
 }
